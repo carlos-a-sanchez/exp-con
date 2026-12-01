@@ -1,0 +1,89 @@
+# openspec/config.yaml
+schema: spec-driven
+
+context: |
+  Domain: Expense Control web application — a personal expense and budget manager. Receipt photos are parsed by AI into a human-in-the-loop DRAFT; only approved expenses affect monthly category budgets and credit card balances. Also tracks credit card debt (revolving balance and 0% APR "Meses Sin Intereses" installment plans) and whether linked budget categories cover it.
+
+  Tech stack:
+  - Frontend: Vue 3 (Composition API, `<script setup>`) + TypeScript (Vite) + Vuetify 3, responsive (mobile-first)
+  - Auth: Firebase Authentication (Email/Password and Google Sign-In)
+  - Database: Cloud Firestore (NoSQL) with `onSnapshot` listeners for real-time dashboard updates
+  - File storage: Cloud Storage for Firebase, receipts at `users/{uid}/receipts/{receiptId}`
+  - Backend: Firebase Cloud Functions (TypeScript); callable HTTPS function for extraction and "Try Again"
+  - AI: Gemini via Firebase AI Logic / Vertex AI, using Structured Outputs (JSON Schema). Input is the receipt image plus the user's active categories; output is line items with `categoryId` and `aiConfidence`.
+  - Deployment: Vercel (frontend); Firebase for backend services
+  - Tests: Vitest + Vue Test Utils (components, composables, utilities); Firebase Emulator Suite (Firestore, Auth, Storage, Functions) with `@firebase/rules-unit-testing` for security rules and transaction tests
+  - Dev runtime: app and Firebase emulators run together via a single `npm run dev` command
+
+  Firestore data model (source of truth, all under `users/{userId}`):
+  - `categories/{categoryId}`: { name, icon, color, active, createdAt }
+  - `budgetTemplates/{templateId}`: { name, categories: [{ categoryId, defaultAmount }] }
+  - `monthlyBudgets/{YYYY-MM}`: { month, totalAllocated, totalSpent, statusFlag }
+    - `categories/{categoryId}`: { categoryId, allocatedAmount, spentAmount, remainingAmount, flag }; the document ID equals the categoryId
+  - `creditCards/{cardId}`: { name, bank, last4, closingDay, dueDay, creditLimit }
+    - `monthlyStatements/{YYYY-MM}`: { previousRevolvingBalance, currentRevolvingCharges, totalInstallmentsDue, totalStatementBalance }
+    - `installmentPlans/{planId}`: { description, totalAmount, monthlyAmount, remainingMonths, linkedCategoryId, active }
+  - `expenses/{expenseId}`: { status: DRAFT | APPROVED, merchant, date, monthKey, receiptImageUrl, paymentMethod: CASH | DEBIT_CARD | CREDIT_CARD, creditCardId | null, totalAmount, items: [{ itemId, description, amount, categoryId, aiConfidence }], createdAt, approvedAt }
+
+  Domain invariants (non-negotiable):
+  - AI-extracted expenses are saved as DRAFT and NEVER affect budget balances or credit card balances until explicitly approved.
+  - Categories are the single source of truth in `categories`; other collections store only `categoryId`. Categories in use are soft-deleted (`active: false`), never removed. Renames and recolors apply retroactively.
+  - Each calendar month (YYYY-MM) has its own isolated budget. A month can be created from a template or cloned from any other month.
+  - Approved expenses deduct each line item from its own category, not the whole receipt from one category.
+  - Approval runs in a single Firestore `runTransaction` (`approveExpense`): set status APPROVED; increment `spentAmount` and recompute `remainingAmount` and `flag` per affected category; update monthly totals; if paid by CREDIT_CARD, increment `monthlyStatements/{YYYY-MM}.currentRevolvingCharges`. It is all-or-nothing.
+  - RAG flags: Green < 75% spent, Yellow 75%–99%, Red >= 100% (overspent). Applies per category and to the global total.
+  - Every credit card expense references its card and billing cycle so charges can be listed per card.
+  - Money is stored as integer cents. Never use floating-point arithmetic for amounts. Multi-item splits and installment schedules must sum exactly.
+  - Security rules: owner-only access (`request.auth.uid == userId`) on every subcollection. APPROVED expenses must have a valid `paymentMethod` and non-empty `items`.
+
+  UX requirements:
+  - Mobile (xs/sm): `v-bottom-navigation` (Dashboard, Scan Ticket FAB, Cards, Budgets); stacked receipt review with a zoomable image sheet above editable item cards; `v-file-input` with `capture="environment"` for the camera.
+  - Tablet/desktop (md+): `v-navigation-drawer`, multi-column dashboard grid, split-pane receipt image and line-item editor, `v-data-table` for card ledger drill-downs.
+  - Use `v-skeleton-loader` during AI extraction. Blurry or unreadable receipts show a clear retry prompt.
+  - Receipt capture-to-approval should take under 30 seconds on mobile.
+
+  TDD discipline (non-negotiable):
+  - Follow Red–Green–Refactor strictly.
+  - For every behavior in the specs, write failing tests FIRST, then implement.
+  - Pure domain logic (cents arithmetic, RAG flag calculation, installment schedules, template and clone logic) is tested as plain unit tests with no Firebase dependency.
+  - Firestore rules, `approveExpense`, and Cloud Functions are tested against the Firebase Emulator Suite. Never mock Firestore for transaction or rules tests.
+  - The Gemini call is mocked behind an interface in tests. Tests assert on request construction (image + active categories + JSON schema) and response validation, never on live model output.
+
+  Project conventions:
+  - Keep business logic in composables and services, not in components. Components stay thin.
+  - Resolve category display data (name, icon, color) from a cached categories listener; never copy it into other documents.
+  - Prefer Vuetify components over custom UI; add no extra UI dependencies without a reason in the proposal.
+  - Use TypeScript strict mode. Share types for Firestore documents between app and functions.
+  - Run all tests with `npm run test`; run emulator-backed tests with `npm run test:emulator`.
+  - Phased delivery: Phase 1 Foundation & Budgets (Auth, schema, CC catalog, templates, monthly budgets/cloning); Phase 2 AI Receipt Capture & Drafts (upload, Gemini extraction, draft review UI, atomic approval); Phase 3 Dashboard & CC Debt Analytics (RAG dashboard, installment-to-category linking, card statement drill-down).
+  - We value backwards compatibility for Firestore document shapes and callable function contracts. Schema changes need a migration note.
+
+rules:
+  proposal:
+    - Include rollback plan
+    - State which delivery phase (1, 2 or 3) the change belongs to
+    - Call out impact on Firestore data model, security rules, and Cloud Functions contracts
+    - Identify affected teams
+  specs:
+    - Use Given/When/Then format
+    - Reference existing patterns before inventing new ones
+    - Cover the DRAFT vs APPROVED invariant wherever expenses are touched
+    - State monetary values in integer cents
+    - Include at least one unauthorized-access scenario for any new Firestore collection or function
+  design:
+    - Document any Firestore schema or index change and its security-rule implications
+    - Specify which logic runs client-side and which in Cloud Functions or transactions
+  tasks:
+    - Group tasks under `## N. Group Name` headings.
+    - Every task must be a checkbox in the form `- [ ] N.M Task description`.
+    - Each task must be small, focused, reference the relevant spec scenario, and sequence - tests → implementation → refactor.
+    - Place tasks that need the Firebase Emulator Suite in their own group, separate from pure unit-test tasks.
+
+operations:
+  apply:
+    guidance:
+      - Run focused tests before the full suite
+      - Write the failing test first and confirm it fails for the right reason before implementing
+      - Prefer small, focused diffs; keep each implementation change under ~30 lines when possible
+      - Never use floating-point math for money; use integer cents helpers
+      - Check off tasks as you complete them one-by-one or a section at a time.

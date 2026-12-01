@@ -1,0 +1,93 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory } from 'vue-router'
+import { createVuetify } from 'vuetify'
+import * as components from 'vuetify/components'
+import * as directives from 'vuetify/directives'
+import { createAppRouter } from '@/router'
+import { useAuthStore } from '@/stores/auth'
+import AppShell from './AppShell.vue'
+
+async function mountShell(width: number, path = '/dashboard') {
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  const auth = useAuthStore()
+  auth.user = { uid: 'u1', email: 'me@example.com', displayName: null }
+  auth.markReady()
+  const router = createAppRouter(createMemoryHistory())
+  await router.push(path)
+  await router.isReady()
+  const vuetify = createVuetify({ components, directives, display: { mobileBreakpoint: 'md' } })
+  const wrapper = mount(
+    { template: '<v-app><AppShell /></v-app>', components: { AppShell } },
+    { global: { plugins: [pinia, router, vuetify] }, attachTo: document.body },
+  )
+  window.innerWidth = width
+  window.dispatchEvent(new Event('resize'))
+  await flushPromises()
+  return { wrapper, router, auth }
+}
+
+describe('AppShell', () => {
+  beforeEach(() => { document.body.innerHTML = '' })
+
+  it('shows bottom navigation with FAB and no drawer on mobile', async () => {
+    const { wrapper } = await mountShell(400)
+    expect(wrapper.find('[data-testid="bottom-nav"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="nav-drawer"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="scan-fab"]').exists()).toBe(true)
+    for (const label of ['Dashboard', 'Cards', 'Budgets']) {
+      expect(wrapper.find('[data-testid="bottom-nav"]').text()).toContain(label)
+    }
+  })
+
+  it('shows drawer with the four destinations and no bottom nav on desktop', async () => {
+    const { wrapper } = await mountShell(1280)
+    expect(wrapper.find('[data-testid="nav-drawer"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="bottom-nav"]').exists()).toBe(false)
+    const text = wrapper.find('[data-testid="nav-drawer"]').text()
+    for (const label of ['Dashboard', 'Scan Ticket', 'Cards', 'Budgets']) expect(text).toContain(label)
+  })
+
+  it('navigates from bottom nav and marks the destination active', async () => {
+    const { wrapper, router } = await mountShell(400)
+    await wrapper.find('[data-testid="nav-cards"]').trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/cards'))
+    await flushPromises()
+    expect(wrapper.find('[data-testid="nav-cards"]').classes()).toContain('v-btn--active')
+  })
+
+  it('Scan Ticket control routes to scan', async () => {
+    const { wrapper, router } = await mountShell(400)
+    await wrapper.find('[data-testid="scan-fab"]').trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/scan'))
+  })
+
+  it('keeps the current route when the viewport is resized', async () => {
+    const { wrapper, router } = await mountShell(1280, '/budgets')
+    window.innerWidth = 400
+    window.dispatchEvent(new Event('resize'))
+    await flushPromises()
+    expect(wrapper.find('[data-testid="bottom-nav"]').exists()).toBe(true)
+    expect(router.currentRoute.value.path).toBe('/budgets')
+  })
+
+  it('renders the routed view', async () => {
+    const { wrapper } = await mountShell(1280, '/dashboard')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Dashboard')
+  })
+
+  it('shows identity and Sign out in the user menu; sign-out returns to login', async () => {
+    const { wrapper, router, auth } = await mountShell(1280)
+    vi.spyOn(auth, 'signOut').mockImplementation(async () => { auth.user = null; return true })
+    await wrapper.find('[data-testid="user-menu"]').trigger('click')
+    await flushPromises()
+    expect(document.body.textContent).toContain('me@example.com')
+    const btn = document.body.querySelector('[data-testid="sign-out"]') as HTMLElement
+    expect(btn).toBeTruthy()
+    btn.click()
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/login'))
+  })
+})
