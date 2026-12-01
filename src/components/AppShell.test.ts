@@ -50,6 +50,18 @@ describe('AppShell', () => {
     for (const label of ['Dashboard', 'Scan Ticket', 'Cards', 'Budgets']) expect(text).toContain(label)
   })
 
+  it('keeps exactly four primary destinations', async () => {
+    const { wrapper } = await mountShell(1280, '/categories')
+    const ids = wrapper.findAll('[data-testid^="nav-"]:not([data-testid="nav-drawer"])').map((e) => e.attributes('data-testid'))
+    expect([...new Set(ids)].sort()).toEqual(['nav-budgets', 'nav-cards', 'nav-dashboard', 'nav-scan'])
+  })
+
+  it('opens categories from the Budgets view', async () => {
+    const { wrapper, router } = await mountShell(1280, '/budgets')
+    await wrapper.find('[data-testid="manage-categories"]').trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/categories'))
+  })
+
   it('navigates from bottom nav and marks the destination active', async () => {
     const { wrapper, router } = await mountShell(400)
     await wrapper.find('[data-testid="nav-cards"]').trigger('click')

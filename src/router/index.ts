@@ -15,6 +15,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
           { path: 'scan', name: 'scan', component: () => import('@/views/ScanTicketView.vue') },
           { path: 'cards', name: 'cards', component: () => import('@/views/CardsView.vue') },
           { path: 'budgets', name: 'budgets', component: () => import('@/views/BudgetsView.vue') },
+          { path: 'categories', name: 'categories', component: () => import('@/views/CategoriesView.vue') },
           { path: ':pathMatch(.*)*', name: 'not-found', redirect: { name: 'dashboard' } },
         ],
       },

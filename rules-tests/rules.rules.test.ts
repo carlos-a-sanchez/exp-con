@@ -6,7 +6,7 @@ import {
   initializeTestEnvironment,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing'
-import { doc, getDoc, setDoc } from 'firebase/firestore'
+import { collection, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore'
 import { ref, uploadString, getBytes } from 'firebase/storage'
 
 let env: RulesTestEnvironment
@@ -47,6 +47,29 @@ describe('Firestore owner-only rules', () => {
     const db = env.authenticatedContext('userA').firestore()
     await assertFails(setDoc(doc(db, 'public/x'), { a: 1 }))
     await assertFails(getDoc(doc(db, 'public/x')))
+  })
+})
+
+describe('Categories collection rules', () => {
+  it('lets the owner create, rename and deactivate', async () => {
+    const db = env.authenticatedContext('userA').firestore()
+    const ref = doc(db, 'users/userA/categories/cat1')
+    await assertSucceeds(setDoc(ref, { name: 'Food', icon: 'mdi-food', color: '#F44336', active: true }))
+    await assertSucceeds(updateDoc(ref, { name: 'Dining' }))
+    await assertSucceeds(updateDoc(ref, { active: false }))
+  })
+
+  it('denies another user and unauthenticated clients on categories', async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), 'users/userA/categories/cat2'), { name: 'Rent', active: true })
+    })
+    const other = env.authenticatedContext('userB').firestore()
+    const anon = env.unauthenticatedContext().firestore()
+    for (const db of [other, anon]) {
+      await assertFails(getDocs(collection(db, 'users/userA/categories')))
+      await assertFails(updateDoc(doc(db, 'users/userA/categories/cat2'), { active: false }))
+      await assertFails(setDoc(doc(db, 'users/userA/categories/cat3'), { name: 'x' }))
+    }
   })
 })
 
