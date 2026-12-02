@@ -5,9 +5,9 @@
   "type": "module",
   "scripts": {
     "dev:web": "vite",
-    "dev:emulators": "firebase emulators:start",
+    "dev:emulators": "firebase emulators:start --import=./.emulator-data --export-on-exit",
     "dev:functions": "npm --prefix functions run build:watch",
-    "dev": "concurrently -n web,emu,fn -c blue,green,yellow \"npm:dev:web\" \"npm:dev:emulators\" \"npm:dev:functions\"",
+    "dev": "concurrently -n web,fn -c blue,yellow \"npm:dev:web\" \"npm:dev:functions\"",
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",

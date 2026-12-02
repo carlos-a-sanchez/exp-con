@@ -16,10 +16,25 @@ cp .env.example .env.local   # optional locally; emulators use demo values
 ## Scripts
 | Command | What it does |
 | --- | --- |
-| `npm run dev` | Starts Vite (http://localhost:5173), Firebase emulators (UI at http://127.0.0.1:4000) and the functions build watcher |
+| `npm run dev:emulators` | Starts the Firebase emulators (UI at http://127.0.0.1:4000), importing/exporting data from `.emulator-data/` |
+| `npm run dev` | Starts Vite (http://localhost:5173) and the functions build watcher (run the emulators separately) |
 | `npm run test` | Unit and component tests (Vitest, no emulator needed) |
 | `npm run test:emulator` | Security rules tests against the Firestore and Storage emulators |
 | `npm run build` | Type-check and production build to `dist/` |
+
+## Local development and emulator data
+Run the emulators and the app in two separate terminals:
+
+1. Terminal 1: `npm run dev:emulators`
+2. Terminal 2: `npm run dev`
+
+Emulator data (Auth users, Firestore, Storage) is kept in memory, so it is persisted to `.emulator-data/` (git-ignored) with `--import` / `--export-on-exit`.
+
+- Stop the emulators with a **single** Ctrl+C and wait for `Export complete`. Otherwise nothing is saved.
+- Do not run the emulators under `concurrently` (as part of `npm run dev`). Ctrl+C reaches the emulator twice (terminal and `concurrently`), the second signal forces exit mid-export and the data is lost.
+- After a forced exit a Firestore Java process may stay alive on port 8080. Kill it with `kill <PID>` (the PID is printed on exit).
+- In the Emulator UI, `users/{uid}` appears in grey italics because only its subcollections (`categories`, `budgetTemplates`, ...) exist. Click it to see them.
+- To reset, delete `.emulator-data/` (or use "Clear all data" in the UI).
 
 ## Environment variables
 See `.env.example`. In dev, the app connects to the emulators unless `VITE_USE_EMULATORS=false`. In production set all `VITE_FIREBASE_*` variables (e.g. as Vercel env vars); emulators are never connected unless `VITE_USE_EMULATORS=true`.

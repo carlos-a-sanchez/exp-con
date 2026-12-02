@@ -10,3 +10,6 @@ ui-debug.log
 functions/lib
 functions/node_modules
 .vercel
+
+# Firebase emulator persisted data
+.emulator-data/
