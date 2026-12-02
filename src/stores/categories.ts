@@ -72,8 +72,10 @@ export const useCategoriesStore = defineStore('categories', () => {
     return !!msg
   }
 
+  const isValidName = (name: string, ignoreId?: string) => !invalid(name, ignoreId)
+
   return {
-    items, loading, error, active, byId, resolve, start, stop, init,
+    items, loading, error, active, byId, resolve, start, stop, init, isValidName,
     create(input: CategoryInput) {
       if (invalid(input.name)) return Promise.resolve(false)
       return run((uid) => svc().create(uid, { ...input, name: normalizeName(input.name) }))

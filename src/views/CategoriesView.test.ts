@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import { VDialog } from 'vuetify/components'
 import CategoriesView from './CategoriesView.vue'
 import { useCategoriesStore, setCategoryService } from '@/stores/categories'
 import { useAuthStore } from '@/stores/auth'
@@ -61,6 +62,26 @@ describe('CategoriesView', () => {
     expect(svc.create).toHaveBeenCalledWith('u1', expect.objectContaining({ name: 'Rent' }))
   })
 
+  it('closes the dialog on save without waiting for the server', async () => {
+    const w = mountView([])
+    svc.create.mockImplementationOnce(() => new Promise(() => {}))
+    $('add-category')!.click()
+    await flushPromises()
+    await type('category-name', 'Rent')
+    $('save-category')!.click()
+    await vi.waitFor(() => expect(w.findAllComponents(VDialog)[0]!.props('modelValue')).toBe(false))
+  })
+
+  it('shows a failed save outside the dialog', async () => {
+    mountView([])
+    svc.create.mockRejectedValueOnce(new Error('x'))
+    $('add-category')!.click()
+    await flushPromises()
+    await type('category-name', 'Rent')
+    $('save-category')!.click()
+    await vi.waitFor(() => expect($('category-error')).toBeTruthy())
+  })
+
   it('blocks save and shows a validation message for duplicates', async () => {
     mountView()
     $('add-category')!.click()
@@ -90,6 +111,27 @@ describe('CategoriesView', () => {
     $('confirm-delete')!.click()
     await flushPromises()
     expect(svc.deactivate).toHaveBeenCalledWith('u1', '1')
+  })
+
+  it('closes the delete confirmation on Delete without waiting for the server', async () => {
+    const w = mountView()
+    svc.deactivate.mockImplementationOnce(() => new Promise(() => {}))
+    $('delete-1')!.click()
+    await flushPromises()
+    $('confirm-delete')!.click()
+    await vi.waitFor(() => expect(w.findAllComponents(VDialog)[1]!.props('modelValue')).toBe(false))
+    expect(svc.deactivate).toHaveBeenCalledWith('u1', '1')
+  })
+
+  it('shows the chosen color name below the swatches', async () => {
+    mountView()
+    $('add-category')!.click()
+    await flushPromises()
+    expect($('color-name')?.textContent).toBe('Blue')
+    $('color-Teal')!.click()
+    await flushPromises()
+    expect($('color-name')?.textContent).toBe('Teal')
+    expect($('color-picker')?.textContent).not.toContain('Teal')
   })
 
   it('shows a store error', async () => {

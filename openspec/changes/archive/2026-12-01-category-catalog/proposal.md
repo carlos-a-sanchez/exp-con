@@ -31,4 +31,4 @@ Budget Categories are the single source of truth referenced by templates, monthl
 - **Dependencies**: none added; Vuetify and Pinia only.
 - **Affected teams**: frontend (UI, store), backend/Firebase (rules tests), and the owners of Stories 03-11, who consume the store and selector.
 - **Rollback plan**: revert the change commit; the route, store, and components are additive. The `categories` collection can stay (unreferenced) or be removed from emulator/dev data; no other collection depends on it yet.
-- **Assumptions**: icons are `mdi-*` names chosen from a curated list; colors are hex strings from a preset palette; names are trimmed, required, and unique case-insensitively among active categories; users are not seeded with default categories.
+- **Assumptions**: icons are `mdi-*` names chosen from a curated list; colors are stored as hex strings chosen from a named preset palette (each color has a text name so the UI never relies on color perception alone); names are trimmed, required, and unique case-insensitively among active categories; users are not seeded with default categories.

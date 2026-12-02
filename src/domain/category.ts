@@ -7,12 +7,18 @@ export const CATEGORY_ICONS = [
 ]
 
 export const CATEGORY_COLORS = [
-  '#F44336', '#E91E63', '#9C27B0', '#673AB7', '#3F51B5', '#2196F3', '#00BCD4', '#009688',
-  '#4CAF50', '#8BC34A', '#FFC107', '#FF9800', '#795548', '#607D8B',
+  { name: 'Red', value: '#F44336' }, { name: 'Pink', value: '#E91E63' }, { name: 'Purple', value: '#9C27B0' },
+  { name: 'Deep purple', value: '#673AB7' }, { name: 'Indigo', value: '#3F51B5' }, { name: 'Blue', value: '#2196F3' },
+  { name: 'Cyan', value: '#00BCD4' }, { name: 'Teal', value: '#009688' }, { name: 'Green', value: '#4CAF50' },
+  { name: 'Light green', value: '#8BC34A' }, { name: 'Amber', value: '#FFC107' }, { name: 'Orange', value: '#FF9800' },
+  { name: 'Brown', value: '#795548' }, { name: 'Blue grey', value: '#607D8B' },
 ]
 
+export const colorName = (value: string): string =>
+  CATEGORY_COLORS.find((c) => c.value.toLowerCase() === value.toLowerCase())?.name ?? ''
+
 export const DEFAULT_ICON = CATEGORY_ICONS[CATEGORY_ICONS.length - 1]!
-export const DEFAULT_COLOR = CATEGORY_COLORS[5]!
+export const DEFAULT_COLOR = CATEGORY_COLORS[5]!.value
 
 export const normalizeName = (name: string): string => name.trim()
 

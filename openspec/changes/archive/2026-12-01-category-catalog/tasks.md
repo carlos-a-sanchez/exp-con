@@ -37,7 +37,13 @@
 ## 6. Integration checks
 
 - [x] 6.1 Run `npm run test`, `npm run test:emulator`, and `npm run build`; verify all pass
-- [ ] 6.2 Manual check with `npm run dev`: create, rename, recolor, and delete a category; confirm it disappears from the selector, the Firestore emulator doc has `active: false`, and Categories works on mobile and desktop widths
+- [x] 6.2 Manual check with `npm run dev`: create, rename, recolor, and delete a category; confirm it disappears from the selector, the Firestore emulator doc has `active: false`, and Categories works on mobile and desktop widths
+
+## 7. Post-review UI adjustments
+
+- [x] 7.1 Close the create/edit dialog and delete confirmation immediately on valid Save/Delete (`store.isValidName`, write fired afterwards); verify `CategoriesView.test.ts` tests for closing without server ack and for failed saves shown on the page pass; covers "Dialogs close on confirm", "Failed write is reported"
+- [x] 7.2 Replace chip-based color picker with named swatches (`{ name, value }` palette, `colorName`), show the selected color name below the swatches and as list subtitle; verify the color-name test passes; covers "Selected color name is shown", "Color name in the list"
+- [x] 7.3 Make icon and color pickers wrap onto multiple rows; verify all colors are selectable in the browser; covers "All options are reachable"
 
 ## Workflow follow-up
 

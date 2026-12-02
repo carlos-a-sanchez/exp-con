@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
 import { useCategoriesStore } from '@/stores/categories'
-import { CATEGORY_COLORS, CATEGORY_ICONS, DEFAULT_COLOR, DEFAULT_ICON } from '@/domain/category'
+import { CATEGORY_COLORS, CATEGORY_ICONS, DEFAULT_COLOR, DEFAULT_ICON, colorName } from '@/domain/category'
 
 const store = useCategoriesStore()
 const dialog = ref(false)
@@ -24,16 +24,17 @@ function openEdit(id: string) {
   dialog.value = true
 }
 
-async function save() {
-  const ok = editingId.value
-    ? await store.update(editingId.value, { ...form })
-    : await store.create({ ...form })
-  if (ok) dialog.value = false
+function save() {
+  const id = editingId.value
+  if (!store.isValidName(form.name, id ?? undefined)) return
+  dialog.value = false
+  return id ? store.update(id, { ...form }) : store.create({ ...form })
 }
 
-async function confirmDelete() {
-  if (deletingId.value) await store.deactivate(deletingId.value)
+function confirmDelete() {
+  const id = deletingId.value
   deletingId.value = null
+  if (id) return store.deactivate(id)
 }
 </script>
 
@@ -49,7 +50,7 @@ async function confirmDelete() {
 
     <v-skeleton-loader v-if="store.loading" type="list-item@3" />
     <v-list v-else-if="store.active.length" data-testid="category-list">
-      <v-list-item v-for="c in store.active" :key="c.id" :title="c.name" :data-testid="`category-${c.id}`">
+      <v-list-item v-for="c in store.active" :key="c.id" :title="c.name" :subtitle="colorName(c.color)" :data-testid="`category-${c.id}`">
         <template #prepend><v-icon :icon="c.icon" :color="c.color" /></template>
         <template #append>
           <v-btn icon="mdi-pencil" variant="text" :aria-label="`Edit ${c.name}`" :data-testid="`edit-${c.id}`" @click="openEdit(c.id)" />
@@ -68,13 +69,21 @@ async function confirmDelete() {
           <v-alert v-if="store.error" type="error" density="compact" class="mb-3" data-testid="form-error">{{ store.error }}</v-alert>
           <v-text-field v-model="form.name" label="Name" autofocus data-testid="category-name" @keyup.enter="save" />
           <div class="text-caption mb-1">Icon</div>
-          <v-btn-toggle v-model="form.icon" mandatory divided class="flex-wrap h-auto mb-3" data-testid="icon-picker">
-            <v-btn v-for="i in CATEGORY_ICONS" :key="i" :value="i" :icon="i" :aria-label="i" />
-          </v-btn-toggle>
+          <div class="d-flex flex-wrap ga-1 mb-3" data-testid="icon-picker">
+            <v-btn
+              v-for="i in CATEGORY_ICONS" :key="i" :icon="i" :aria-label="i" :aria-pressed="form.icon === i"
+              :variant="form.icon === i ? 'tonal' : 'text'" :color="form.icon === i ? 'primary' : undefined" @click="form.icon = i"
+            />
+          </div>
           <div class="text-caption mb-1">Color</div>
-          <v-chip-group v-model="form.color" mandatory data-testid="color-picker">
-            <v-chip v-for="c in CATEGORY_COLORS" :key="c" :value="c" :color="c" :aria-label="c" filter variant="flat" />
-          </v-chip-group>
+          <div class="d-flex flex-wrap ga-2" data-testid="color-picker">
+            <v-btn
+              v-for="c in CATEGORY_COLORS" :key="c.value" :aria-label="c.name" :aria-pressed="form.color === c.value"
+              :icon="form.color === c.value ? 'mdi-check' : ' '" :color="c.value" size="small" variant="flat"
+              :data-testid="`color-${c.name}`" @click="form.color = c.value"
+            />
+          </div>
+          <div class="text-body-2 mt-2" data-testid="color-name">{{ colorName(form.color) }}</div>
         </v-card-text>
         <v-card-actions>
           <v-spacer />

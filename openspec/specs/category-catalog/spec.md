@@ -1,4 +1,10 @@
-## ADDED Requirements
+# category-catalog Specification
+
+## Purpose
+
+Defines the per-user Budget Category catalog: how categories are created, edited and soft-deleted, how their display data is shared app-wide through a single cached listener, and how they are selected, so every other feature can reference categories by `categoryId` alone.
+
+## Requirements
 
 ### Requirement: Categories are stored per user
 The system SHALL store each Budget Category at `users/{uid}/categories/{categoryId}` with the fields `name`, `icon`, `color`, `active` and `createdAt`, and SHALL NOT store category display data in any other document.
@@ -18,6 +24,24 @@ The system SHALL store each Budget Category at `users/{uid}/categories/{category
 - **GIVEN** an authenticated user creating a category
 - **WHEN** they enter "  Rent  "
 - **THEN** the stored `name` is "Rent"
+
+### Requirement: Colors are identifiable without color perception
+The system SHALL offer category colors from a preset palette where every color has a text name, SHALL show the name of the currently selected color as text in the category form, and SHALL show the color name alongside each category in the Categories list.
+
+#### Scenario: Selected color name is shown
+- **GIVEN** the category form is open
+- **WHEN** the user picks a color swatch
+- **THEN** the swatch is marked selected and the color's name is shown as text below the swatches
+
+#### Scenario: Color name in the list
+- **GIVEN** a category with the color Teal
+- **WHEN** the Categories list renders
+- **THEN** the category shows "Teal" as secondary text
+
+#### Scenario: All options are reachable
+- **GIVEN** the category form on a narrow viewport
+- **WHEN** the icon and color options exceed one row
+- **THEN** they wrap onto additional rows so every option can be selected
 
 ### Requirement: Categories can be edited
 The system SHALL let the user rename a category and change its icon and color without changing its `categoryId` or `createdAt`.
@@ -105,6 +129,17 @@ The system SHALL provide an authenticated Categories screen listing the user's a
 - **GIVEN** an authenticated user with no active categories
 - **WHEN** they open the Categories screen
 - **THEN** an empty state with a create action is shown
+
+#### Scenario: Dialogs close on confirm
+- **GIVEN** the create/edit dialog or the delete confirmation is open and the input is valid
+- **WHEN** the user presses Save or Delete
+- **THEN** the dialog closes immediately without waiting for the server to acknowledge the write
+- **AND** the change appears in the list through the real-time listener
+
+#### Scenario: Failed write is reported
+- **GIVEN** a dialog was closed after Save or Delete
+- **WHEN** the write fails
+- **THEN** an error message is shown on the Categories screen
 
 #### Scenario: Delete requires confirmation
 - **GIVEN** the Categories screen
