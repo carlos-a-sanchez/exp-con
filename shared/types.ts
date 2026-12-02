@@ -8,3 +8,13 @@ export interface Category {
   active: boolean
   createdAt: { seconds: number; nanoseconds: number } | null
 }
+
+export interface BudgetTemplateCategory {
+  categoryId: string
+  defaultAmount: number
+}
+
+export interface BudgetTemplate {
+  name: string
+  categories: BudgetTemplateCategory[]
+}

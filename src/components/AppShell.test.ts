@@ -62,6 +62,15 @@ describe('AppShell', () => {
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/categories'))
   })
 
+  it('keeps four primary destinations on /templates and opens it from Budgets', async () => {
+    const { wrapper, router } = await mountShell(1280, '/budgets')
+    await wrapper.find('[data-testid="manage-templates"]').trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/templates'))
+    await flushPromises()
+    const ids = wrapper.findAll('[data-testid^="nav-"]:not([data-testid="nav-drawer"])').map((e) => e.attributes('data-testid'))
+    expect([...new Set(ids)].sort()).toEqual(['nav-budgets', 'nav-cards', 'nav-dashboard', 'nav-scan'])
+  })
+
   it('navigates from bottom nav and marks the destination active', async () => {
     const { wrapper, router } = await mountShell(400)
     await wrapper.find('[data-testid="nav-cards"]').trigger('click')

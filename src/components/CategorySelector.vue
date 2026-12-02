@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useCategoriesStore } from '@/stores/categories'
 
-defineProps<{ modelValue: string | null; label?: string }>()
+const props = defineProps<{ modelValue: string | null; label?: string; exclude?: string[] }>()
 defineEmits<{ 'update:modelValue': [value: string | null] }>()
 
 const store = useCategoriesStore()
@@ -10,7 +10,7 @@ const store = useCategoriesStore()
 <template>
   <v-autocomplete
     :model-value="modelValue"
-    :items="store.active"
+    :items="store.active.filter((c) => !props.exclude?.includes(c.id))"
     item-title="name"
     item-value="id"
     :label="label ?? 'Category'"

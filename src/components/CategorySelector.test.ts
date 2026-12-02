@@ -8,11 +8,11 @@ import { useCategoriesStore } from '@/stores/categories'
 const item = (id: string, name: string, active = true) =>
   ({ id, name, icon: 'mdi-tag', color: '#2196F3', active, createdAt: null })
 
-function mountSelector(modelValue: string | null = null) {
+function mountSelector(modelValue: string | null = null, exclude?: string[]) {
   const pinia = createPinia()
   setActivePinia(pinia)
   useCategoriesStore().items = [item('1', 'Food'), item('2', 'Rent'), item('3', 'Old', false)]
-  return mount({ template: '<v-app><CategorySelector :model-value="v" /></v-app>', components: { CategorySelector }, data: () => ({ v: modelValue }) },
+  return mount({ template: '<v-app><CategorySelector :model-value="v" :exclude="ex" /></v-app>', components: { CategorySelector }, data: () => ({ v: modelValue, ex: exclude }) },
     { global: { plugins: [pinia] } })
 }
 
@@ -37,5 +37,11 @@ describe('CategorySelector', () => {
     expect(w.text()).toContain('Old')
     const items = w.findComponent(VAutocomplete).props('items') as { id: string }[]
     expect(items.map((i) => i.id)).not.toContain('3')
+  })
+
+  it('does not offer excluded categories', () => {
+    const w = mountSelector(null, ['1'])
+    const items = w.findComponent(VAutocomplete).props('items') as { id: string }[]
+    expect(items.map((i) => i.id)).toEqual(['2'])
   })
 })

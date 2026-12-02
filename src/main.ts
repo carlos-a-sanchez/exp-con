@@ -7,6 +7,8 @@ import { setAuthService, useAuthStore } from './stores/auth'
 import { createFirebaseAuthService } from './services/firebaseAuthService'
 import { setCategoryService, useCategoriesStore } from './stores/categories'
 import { createFirebaseCategoryService } from './services/firebaseCategoryService'
+import { setBudgetTemplateService, useBudgetTemplatesStore } from './stores/budgetTemplates'
+import { createFirebaseBudgetTemplateService } from './services/firebaseBudgetTemplateService'
 import { db } from './firebase'
 
 const app = createApp(App)
@@ -19,6 +21,9 @@ useAuthStore(pinia).init()
 
 setCategoryService(createFirebaseCategoryService(db))
 useCategoriesStore(pinia).init()
+
+setBudgetTemplateService(createFirebaseBudgetTemplateService(db))
+useBudgetTemplatesStore(pinia).init()
 
 app.use(createAppRouter())
 app.mount('#app')
