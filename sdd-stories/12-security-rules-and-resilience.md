@@ -4,14 +4,15 @@
 Owner-only access and data integrity (PRD section 6).
 
 ## Scope
-- Firestore rules: `request.auth.uid == userId` on all subcollections; validation that APPROVED expenses have a valid `paymentMethod` and non-empty `items`; credit card expenses require `creditCardId`.
+- Firestore rules: `request.auth.uid == userId` on all subcollections; validation that APPROVED expenses have a valid `paymentMethod` and non-empty `items`, for both `source: "AI"` and `source: "MANUAL"` expenses (`receiptImageUrl` may be null for manual ones); credit card expenses require `creditCardId`.
 - Storage rules limiting `users/{uid}/receipts/**` to the owner, with size/content-type limits.
 - Rules unit tests using the Firebase emulator.
 - Money utilities verified for integer-cent arithmetic; end-to-end Playwright flow: scan, review, approve, dashboard updates.
 
 ## Acceptance Criteria (Given/When/Then)
 - Given user A, when reading or writing user B's documents or receipts, then the request is denied.
-- Given an APPROVED expense write with empty items or invalid payment method, then it is rejected.
+- Given an APPROVED expense write with empty items or invalid payment method, regardless of `source`, then it is rejected.
+- Given an APPROVED manual expense with `receiptImageUrl: null`, items and a valid payment method, then it is accepted.
 - Given a receipt split into several items, when summing, then totals match exactly with no floating-point drift.
 
 ## Dependencies

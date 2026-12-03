@@ -9,6 +9,8 @@ import { setCategoryService, useCategoriesStore } from './stores/categories'
 import { createFirebaseCategoryService } from './services/firebaseCategoryService'
 import { setBudgetTemplateService, useBudgetTemplatesStore } from './stores/budgetTemplates'
 import { createFirebaseBudgetTemplateService } from './services/firebaseBudgetTemplateService'
+import { setMonthlyBudgetService, useMonthlyBudgetsStore } from './stores/monthlyBudgets'
+import { createFirebaseMonthlyBudgetService } from './services/firebaseMonthlyBudgetService'
 import { db } from './firebase'
 
 const app = createApp(App)
@@ -24,6 +26,9 @@ useCategoriesStore(pinia).init()
 
 setBudgetTemplateService(createFirebaseBudgetTemplateService(db))
 useBudgetTemplatesStore(pinia).init()
+
+setMonthlyBudgetService(createFirebaseMonthlyBudgetService(db))
+useMonthlyBudgetsStore(pinia).init()
 
 app.use(createAppRouter())
 app.mount('#app')

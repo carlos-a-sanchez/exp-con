@@ -18,3 +18,20 @@ export interface BudgetTemplate {
   name: string
   categories: BudgetTemplateCategory[]
 }
+
+export type RagFlag = 'GREEN' | 'YELLOW' | 'RED'
+
+export interface MonthlyBudget {
+  month: string
+  totalAllocated: number
+  totalSpent: number
+  statusFlag: RagFlag
+}
+
+export interface MonthlyBudgetCategory {
+  categoryId: string
+  allocatedAmount: number
+  spentAmount: number
+  remainingAmount: number
+  flag: RagFlag
+}

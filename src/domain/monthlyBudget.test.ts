@@ -1,0 +1,72 @@
+import { describe, expect, it } from 'vitest'
+import {
+  buildFromClone, buildFromTemplate, buildMonth, isValidMonthKey, ragFlag, recomputeCategory, validateAllocation,
+} from './monthlyBudget'
+import type { MonthlyBudgetCategory } from '@shared/types'
+
+describe('isValidMonthKey', () => {
+  it.each(['2026-12', '2027-01', '0001-09'])('accepts %s', (k) => expect(isValidMonthKey(k)).toBe(true))
+  it.each(['2026-13', '2026-00', '26-1', '2026-1', '2026/12', '', ' 2026-12', '2026-12-01'])('rejects "%s"', (k) =>
+    expect(isValidMonthKey(k)).toBe(false))
+})
+
+describe('ragFlag', () => {
+  it.each([[7499, 'GREEN'], [7500, 'YELLOW'], [9999, 'YELLOW'], [10000, 'RED'], [15000, 'RED']] as const)(
+    'spent %i of 10000 is %s', (spent, flag) => expect(ragFlag(spent, 10000)).toBe(flag))
+  it('handles zero allocation', () => {
+    expect(ragFlag(0, 0)).toBe('GREEN')
+    expect(ragFlag(1, 0)).toBe('RED')
+  })
+})
+
+const cat = (categoryId: string, allocatedAmount: number, spentAmount = 0): MonthlyBudgetCategory =>
+  recomputeCategory({ categoryId, allocatedAmount, spentAmount, remainingAmount: 0, flag: 'GREEN' })
+
+describe('buildFromTemplate', () => {
+  it('creates one zero-spent category per template row', () => {
+    const rows = [{ categoryId: 'rent', defaultAmount: 1500000 }, { categoryId: 'food', defaultAmount: 450050 }]
+    const result = buildFromTemplate(rows)
+    expect(result).toEqual([
+      { categoryId: 'rent', allocatedAmount: 1500000, spentAmount: 0, remainingAmount: 1500000, flag: 'GREEN' },
+      { categoryId: 'food', allocatedAmount: 450050, spentAmount: 0, remainingAmount: 450050, flag: 'GREEN' },
+    ])
+    expect(buildMonth('2026-12', result)).toEqual({ month: '2026-12', totalAllocated: 1950050, totalSpent: 0, statusFlag: 'GREEN' })
+  })
+})
+
+describe('buildFromClone', () => {
+  it('copies allocations and resets spending without touching the source', () => {
+    const src = [cat('rent', 1500000, 1500000), cat('food', 450050, 200000)]
+    const snapshot = structuredClone(src)
+    const result = buildFromClone(src)
+    expect(result.map((c) => [c.categoryId, c.allocatedAmount, c.spentAmount, c.remainingAmount, c.flag])).toEqual([
+      ['rent', 1500000, 0, 1500000, 'GREEN'], ['food', 450050, 0, 450050, 'GREEN'],
+    ])
+    expect(buildMonth('2026-12', result).totalSpent).toBe(0)
+    expect(src).toEqual(snapshot)
+  })
+})
+
+describe('recompute', () => {
+  it('recalculates remaining and totals exactly', () => {
+    const c = recomputeCategory({ ...cat('food', 450050, 100000), allocatedAmount: 500000 })
+    expect(c.remainingAmount).toBe(400000)
+    const m = buildMonth('2026-12', [c, cat('a', 10), cat('b', 20)])
+    expect(m.totalAllocated).toBe(500030)
+    expect(m.totalSpent).toBe(100000)
+  })
+  it('turns RED with negative remaining when over-allocated', () => {
+    const c = recomputeCategory({ ...cat('food', 450050, 100000), allocatedAmount: 90000 })
+    expect(c.remainingAmount).toBe(-10000)
+    expect(c.flag).toBe('RED')
+  })
+  it('month status derives from totals', () => {
+    expect(buildMonth('2026-12', [cat('a', 10000, 7500)]).statusFlag).toBe('YELLOW')
+  })
+})
+
+describe('validateAllocation', () => {
+  it('parses decimal text to cents', () => expect(validateAllocation('5000.00')).toEqual({ cents: 500000 }))
+  it.each(['', '-1', 'abc', '1.234', '100000000.00'])('rejects "%s"', (t) =>
+    expect(validateAllocation(t)).toEqual({ error: expect.any(String) }))
+})

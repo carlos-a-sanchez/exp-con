@@ -7,11 +7,11 @@ Eliminates manual entry via multimodal AI extraction into a draft (PRD FR-1.1 to
 - `v-file-input` with `capture="environment"` for mobile camera; image/PDF upload on desktop.
 - Upload to Cloud Storage at `users/{uid}/receipts/{receiptId}`.
 - Callable Cloud Function using Gemini (Firebase AI Logic / Vertex AI) with Structured Output (JSON Schema): merchant, date, total, line items (description, quantity, unit/total price) and `categoryId` mapped from the user's active categories, plus `aiConfidence`.
-- Persist result as `expenses/{expenseId}` with `status: "DRAFT"`; drafts never affect budgets or card balances.
+- Persist result as `expenses/{expenseId}` with `status: "DRAFT"` and `source: "AI"` (manual drafts use `"MANUAL"`, see Story 07b); drafts never affect budgets or card balances.
 - "Try Again" re-extraction; `v-skeleton-loader` while processing; friendly retry on blurry/unreadable receipts.
 
 ## Acceptance Criteria (Given/When/Then)
-- Given a receipt image, when uploaded, then a DRAFT expense is created with itemized lines each mapped to an existing `categoryId`.
+- Given a receipt image, when uploaded, then a DRAFT expense with `source: "AI"` is created with itemized lines each mapped to an existing `categoryId`.
 - Given a DRAFT, when budgets and card statements are read, then they are unchanged.
 - Given an unreadable receipt, when extraction fails, then the user sees a retry prompt and no partial draft is committed.
 - Given an existing draft, when "Try Again" is clicked, then items are re-extracted and replace the previous AI output.
