@@ -35,3 +35,14 @@ export interface MonthlyBudgetCategory {
   remainingAmount: number
   flag: RagFlag
 }
+
+export interface CreditCard {
+  name: string
+  bank: string
+  last4: string
+  closingDay: number
+  dueDay: number
+  creditLimit: number
+  active: boolean
+  createdAt: { seconds: number; nanoseconds: number } | null
+}
