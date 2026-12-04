@@ -6,6 +6,9 @@ import ScanTicketView from './ScanTicketView.vue'
 import { useReceiptsStore } from '@/stores/receipts'
 import { useAuthStore } from '@/stores/auth'
 
+const push = vi.hoisted(() => vi.fn())
+vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }))
+
 function mountView() {
   const pinia = createPinia()
   setActivePinia(pinia)
@@ -72,5 +75,20 @@ describe('ScanTicketView', () => {
     expect(text).toContain('Walmart')
     expect(text).toContain('19.99')
     expect($('receipt-input')!.querySelector('input')!.disabled).toBe(false)
+  })
+
+  it('success: offers a Review draft action that opens the new draft', async () => {
+    const { store } = mountView()
+    store.status = 'success'
+    store.result = { expenseId: 'r1', merchant: 'Walmart', totalAmount: 1999 }
+    await flushPromises()
+    $('review-draft')!.click()
+    expect(push).toHaveBeenCalledWith('/drafts/r1')
+  })
+
+  it('always offers a link to the drafts list', async () => {
+    mountView()
+    $('view-drafts')!.click()
+    expect(push).toHaveBeenCalledWith('/drafts')
   })
 })

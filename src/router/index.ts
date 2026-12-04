@@ -13,6 +13,8 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
           { path: '', redirect: { name: 'dashboard' } },
           { path: 'dashboard', name: 'dashboard', component: () => import('@/views/DashboardView.vue') },
           { path: 'scan', name: 'scan', component: () => import('@/views/ScanTicketView.vue') },
+          { path: 'drafts', name: 'drafts', component: () => import('@/views/DraftsView.vue') },
+          { path: 'drafts/:expenseId', name: 'draft-review', component: () => import('@/views/DraftReviewView.vue') },
           { path: 'cards', name: 'cards', component: () => import('@/views/CardsView.vue') },
           { path: 'budgets', name: 'budgets', component: () => import('@/views/BudgetsView.vue') },
           { path: 'categories', name: 'categories', component: () => import('@/views/CategoriesView.vue') },

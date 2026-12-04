@@ -1,0 +1,137 @@
+import { ref, watch } from 'vue'
+import { defineStore } from 'pinia'
+import { useAuthStore } from '@/stores/auth'
+import type { Draft } from '@/domain/draft'
+import type { DraftItem, DraftPatch, ExpenseDraftService } from '@/services/expenseDraftService'
+
+let service: ExpenseDraftService | null = null
+export const setExpenseDraftService = (s: ExpenseDraftService) => { service = s }
+const svc = (): ExpenseDraftService => {
+  if (!service) throw new Error('ExpenseDraftService not configured')
+  return service
+}
+
+const SAVE_DELAY_MS = 400
+const seconds = (d: DraftItem) => d.createdAt?.seconds ?? Number.MAX_SAFE_INTEGER
+
+export const useDraftsStore = defineStore('drafts', () => {
+  const auth = useAuthStore()
+  const items = ref<DraftItem[]>([])
+  const loading = ref(false)
+  const error = ref<string | null>(null)
+  const draft = ref<DraftItem | null>(null)
+  const notFound = ref(false)
+  const saveError = ref<string | null>(null)
+  let unsubList: (() => void) | null = null
+  let unsubOne: (() => void) | null = null
+  let timer: ReturnType<typeof setTimeout> | null = null
+  let inflight: Promise<void> = Promise.resolve()
+  let openId: string | null = null
+
+  function start() {
+    if (unsubList || !auth.uid) return
+    loading.value = true
+    error.value = null
+    unsubList = svc().subscribeDrafts(
+      auth.uid,
+      (data) => {
+        items.value = data.filter((d) => d.status === 'DRAFT').sort((a, b) => seconds(b) - seconds(a))
+        loading.value = false
+      },
+      (e) => {
+        if (import.meta.env.DEV) console.error('[drafts]', e)
+        items.value = []
+        loading.value = false
+        error.value = 'Could not load drafts. Please try again.'
+      },
+    )
+  }
+
+  function stop() {
+    unsubList?.()
+    unsubList = null
+    items.value = []
+    loading.value = false
+    error.value = null
+  }
+
+  function init() {
+    return watch(() => auth.uid, (uid) => { stop(); if (uid) start() }, { immediate: true })
+  }
+
+  const hasPending = () => timer !== null
+
+  function open(id: string) {
+    unsubOne?.()
+    openId = id
+    draft.value = null
+    notFound.value = false
+    saveError.value = null
+    if (!auth.uid) return
+    unsubOne = svc().subscribeDraft(
+      auth.uid,
+      id,
+      (doc) => {
+        if (!doc || doc.status !== 'DRAFT') {
+          draft.value = null
+          notFound.value = true
+        } else if (!hasPending()) {
+          draft.value = doc
+          notFound.value = false
+        }
+      },
+      (e) => {
+        if (import.meta.env.DEV) console.error('[drafts]', e)
+        draft.value = null
+        notFound.value = true
+      },
+    )
+  }
+
+  function persist(): Promise<void> {
+    const d = draft.value
+    if (!d || !auth.uid || !openId) return Promise.resolve()
+    const { merchant, date, monthKey, paymentMethod, creditCardId, items: its, totalAmount } = d
+    const patch: DraftPatch = { merchant, date, monthKey, paymentMethod, creditCardId, items: its, totalAmount }
+    const uid = auth.uid
+    const id = openId
+    inflight = inflight.then(() => svc().save(uid, id, patch)).then(
+      () => { saveError.value = null },
+      (e) => {
+        if (import.meta.env.DEV) console.error('[drafts]', e)
+        saveError.value = 'Could not save your changes. Please try again.'
+        error.value = saveError.value
+      },
+    )
+    return inflight
+  }
+
+  async function flush() {
+    if (timer) {
+      clearTimeout(timer)
+      timer = null
+      await persist()
+    } else await inflight
+  }
+
+  function edit(fn: (d: Draft) => Draft | null): boolean {
+    if (!draft.value) return false
+    const next = fn(draft.value)
+    if (!next) return false
+    draft.value = { ...next, id: draft.value.id }
+    if (timer) clearTimeout(timer)
+    timer = setTimeout(() => { timer = null; void persist() }, SAVE_DELAY_MS)
+    return true
+  }
+
+  async function close() {
+    await flush()
+    unsubOne?.()
+    unsubOne = null
+    openId = null
+    draft.value = null
+    notFound.value = false
+  }
+
+  return { items, loading, error, draft, notFound, saveError, start, stop, init, open, edit, flush, close, imageUrl: (p: string) => svc().getImageUrl(p) }
+})

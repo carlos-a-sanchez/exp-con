@@ -1,0 +1,102 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, reactive, watch } from 'vue'
+import { useRoute } from 'vue-router'
+import { useDisplay } from 'vuetify'
+import type { PaymentMethod } from '@shared/types'
+import { useDraftsStore } from '@/stores/drafts'
+import { useCategoriesStore } from '@/stores/categories'
+import {
+  addItem, removeItem, setDate, setItemAmount, setItemCategory, setItemDescription, setPaymentMethod, validateDraft,
+} from '@/domain/draft'
+import { formatCents } from '@/domain/money'
+import CreditCardSelector from '@/components/CreditCardSelector.vue'
+import DraftItemCard from '@/components/DraftItemCard.vue'
+import ReceiptImagePane from '@/components/ReceiptImagePane.vue'
+
+const store = useDraftsStore()
+const categories = useCategoriesStore()
+const route = useRoute()
+const { mdAndUp } = useDisplay()
+const amountErrors = reactive<Record<string, boolean>>({})
+const dateError = reactive({ value: false })
+
+watch(() => route.params.expenseId as string, (id) => store.open(id), { immediate: true })
+onBeforeUnmount(() => store.close())
+
+const issues = computed(() => (store.draft ? validateDraft(store.draft, categories.active.map((c) => c.id)) : []))
+const methods: { value: PaymentMethod; label: string }[] = [
+  { value: 'CASH', label: 'Cash' },
+  { value: 'DEBIT_CARD', label: 'Debit Card' },
+  { value: 'CREDIT_CARD', label: 'Credit Card' },
+]
+
+const onAmount = (id: string, text: string) => { amountErrors[id] = !store.edit((d) => setItemAmount(d, id, text)) }
+const onDate = (text: string) => { dateError.value = !store.edit((d) => setDate(d, text)) }
+const onApprove = () => {}
+</script>
+
+<template>
+  <v-container>
+    <v-alert v-if="store.notFound" type="warning" data-testid="draft-not-found">
+      Draft not found.
+      <template #append><v-btn to="/drafts" variant="text">Back to drafts</v-btn></template>
+    </v-alert>
+    <v-skeleton-loader v-else-if="!store.draft" type="article, list-item-two-line" />
+    <template v-else>
+      <h1 class="text-h5 mb-4">Review draft</h1>
+      <v-alert v-if="store.saveError" type="error" class="mb-4" data-testid="save-error">{{ store.saveError }}</v-alert>
+      <v-row :data-testid="mdAndUp && store.draft.receiptImageUrl ? 'split-pane' : 'stacked'">
+        <v-col v-if="store.draft.receiptImageUrl" cols="12" md="5">
+          <ReceiptImagePane :path="store.draft.receiptImageUrl" :compact="!mdAndUp" />
+        </v-col>
+        <v-col cols="12" :md="store.draft.receiptImageUrl ? 7 : 12">
+          <v-row dense>
+            <v-col cols="12" sm="7">
+              <v-text-field
+                :model-value="store.draft.merchant" label="Merchant" hide-details="auto"
+                :error-messages="store.draft.merchant.trim() ? [] : ['Required']" data-testid="merchant-input"
+                @update:model-value="store.edit((d) => ({ ...d, merchant: $event }))"
+              />
+            </v-col>
+            <v-col cols="12" sm="5">
+              <v-text-field
+                :model-value="store.draft.date" label="Date (YYYY-MM-DD)" hide-details="auto"
+                :error-messages="dateError.value ? ['Enter a valid date'] : []" data-testid="date-input"
+                @update:model-value="onDate"
+              />
+            </v-col>
+          </v-row>
+
+          <h2 class="text-subtitle-1 mt-4 mb-2">Items</h2>
+          <DraftItemCard
+            v-for="it in store.draft.items" :key="it.itemId" :item="it" :amount-error="amountErrors[it.itemId]"
+            @description="store.edit((d) => setItemDescription(d, it.itemId, $event))"
+            @amount="onAmount(it.itemId, $event)"
+            @category="store.edit((d) => setItemCategory(d, it.itemId, $event))"
+            @remove="store.edit((d) => removeItem(d, it.itemId))"
+          />
+          <v-btn prepend-icon="mdi-plus" variant="tonal" data-testid="add-item" @click="store.edit((d) => addItem(d))">Add item</v-btn>
+
+          <div class="text-h6 mt-4" data-testid="total">Total: {{ formatCents(store.draft.totalAmount) }}</div>
+
+          <h2 class="text-subtitle-1 mt-4 mb-2">Payment method</h2>
+          <v-btn-toggle
+            :model-value="store.draft.paymentMethod" color="primary" divided class="mb-3"
+            @update:model-value="store.edit((d) => setPaymentMethod(d, $event))"
+          >
+            <v-btn v-for="m in methods" :key="m.value" :value="m.value" :data-testid="`pm-${m.value}`">{{ m.label }}</v-btn>
+          </v-btn-toggle>
+          <CreditCardSelector
+            v-if="store.draft.paymentMethod === 'CREDIT_CARD'" :model-value="store.draft.creditCardId"
+            @update:model-value="store.edit((d) => ({ ...d, creditCardId: $event }))"
+          />
+
+          <ul v-if="issues.length" class="text-medium-emphasis my-3" data-testid="approval-issues">
+            <li v-for="i in issues" :key="i">{{ i }}</li>
+          </ul>
+          <v-btn color="primary" :disabled="issues.length > 0" data-testid="approve" class="mt-2" @click="onApprove">Approve</v-btn>
+        </v-col>
+      </v-row>
+    </template>
+  </v-container>
+</template>
