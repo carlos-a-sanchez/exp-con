@@ -13,7 +13,9 @@ import { setMonthlyBudgetService, useMonthlyBudgetsStore } from './stores/monthl
 import { createFirebaseMonthlyBudgetService } from './services/firebaseMonthlyBudgetService'
 import { setCreditCardService, useCreditCardsStore } from './stores/creditCards'
 import { createFirebaseCreditCardService } from './services/firebaseCreditCardService'
-import { db } from './firebase'
+import { setReceiptService } from './stores/receipts'
+import { callableFor, createFirebaseReceiptService } from './services/firebaseReceiptService'
+import { db, functions, storage } from './firebase'
 
 const app = createApp(App)
 const pinia = createPinia()
@@ -34,6 +36,8 @@ useMonthlyBudgetsStore(pinia).init()
 
 setCreditCardService(createFirebaseCreditCardService(db))
 useCreditCardsStore(pinia).init()
+
+setReceiptService(createFirebaseReceiptService(storage, callableFor(functions)))
 
 app.use(createAppRouter())
 app.mount('#app')

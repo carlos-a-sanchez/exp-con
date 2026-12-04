@@ -33,7 +33,7 @@ export function readFirebaseConfig(env: EnvFlags) {
     apiKey: env.VITE_FIREBASE_API_KEY || (demo ? 'demo-api-key' : undefined),
     authDomain: env.VITE_FIREBASE_AUTH_DOMAIN || (demo ? 'localhost' : undefined),
     projectId: env.VITE_FIREBASE_PROJECT_ID || (demo ? 'demo-exp-con' : undefined),
-    storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET,
+    storageBucket: env.VITE_FIREBASE_STORAGE_BUCKET || (demo ? 'demo-exp-con.appspot.com' : undefined),
     messagingSenderId: env.VITE_FIREBASE_MESSAGING_SENDER_ID,
     appId: env.VITE_FIREBASE_APP_ID,
   }

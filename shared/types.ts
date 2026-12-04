@@ -46,3 +46,33 @@ export interface CreditCard {
   active: boolean
   createdAt: { seconds: number; nanoseconds: number } | null
 }
+
+export type ExpenseStatus = 'DRAFT' | 'APPROVED'
+export type ExpenseSource = 'AI' | 'MANUAL'
+export type PaymentMethod = 'CASH' | 'DEBIT_CARD' | 'CREDIT_CARD'
+
+export interface ExpenseItem {
+  itemId: string
+  description: string
+  quantity: number
+  unitAmount: number
+  amount: number
+  categoryId: string | null
+  aiConfidence: number
+}
+
+export interface Expense {
+  status: ExpenseStatus
+  source: ExpenseSource
+  merchant: string
+  date: string
+  monthKey: string
+  receiptImageUrl: string | null
+  paymentMethod: PaymentMethod | null
+  creditCardId: string | null
+  totalAmount: number
+  items: ExpenseItem[]
+  createdAt: { seconds: number; nanoseconds: number } | null
+  updatedAt?: { seconds: number; nanoseconds: number } | null
+  approvedAt: { seconds: number; nanoseconds: number } | null
+}

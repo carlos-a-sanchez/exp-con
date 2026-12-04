@@ -52,6 +52,11 @@ describe('readFirebaseConfig', () => {
   it('provides an authDomain for emulator popups when env is empty', () => {
     expect(readFirebaseConfig({ DEV: true }).authDomain).toBe('localhost')
   })
+  it('provides a default storage bucket for emulators when env is empty', () => {
+    expect(readFirebaseConfig({ DEV: true }).storageBucket).toBe('demo-exp-con.appspot.com')
+    expect(readFirebaseConfig({ DEV: true, VITE_FIREBASE_STORAGE_BUCKET: 'b' }).storageBucket).toBe('b')
+    expect(readFirebaseConfig({ DEV: false }).storageBucket).toBeUndefined()
+  })
   it('does not invent values in production', () => {
     expect(readFirebaseConfig({ DEV: false }).apiKey).toBeUndefined()
   })

@@ -9,7 +9,7 @@ export default mergeConfig(
       environment: 'jsdom',
       globals: true,
       setupFiles: [fileURLToPath(new URL('./src/test/setup.ts', import.meta.url))],
-      include: ['src/**/*.test.ts'],
+      include: ['src/**/*.test.ts', 'shared/**/*.test.ts', 'functions/src/**/*.test.ts'],
       exclude: ['src/**/*.rules.test.ts'],
       server: { deps: { inline: ['vuetify'] } },
     },

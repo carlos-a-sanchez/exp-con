@@ -19,7 +19,7 @@ cp .env.example .env.local   # optional locally; emulators use demo values
 | `npm run dev:emulators` | Starts the Firebase emulators (UI at http://127.0.0.1:4000), importing/exporting data from `.emulator-data/` |
 | `npm run dev` | Starts Vite (http://localhost:5173) and the functions build watcher (run the emulators separately) |
 | `npm run test` | Unit and component tests (Vitest, no emulator needed) |
-| `npm run test:emulator` | Security rules tests against the Firestore and Storage emulators |
+| `npm run test:emulator` | Rules and `extractReceipt` integration tests against the Auth, Functions, Firestore and Storage emulators (stop `dev:emulators` first; ports are shared) |
 | `npm run build` | Type-check and production build to `dist/` |
 
 ## Local development and emulator data
@@ -42,3 +42,6 @@ See `.env.example`. In dev, the app connects to the emulators unless `VITE_USE_E
 ## Deployment
 - Frontend: Vercel (`vercel.json` builds with `vite build`, serves `dist/`, SPA rewrite).
 - Backend: `firebase deploy --only firestore:rules,storage` (rules are owner-only under `users/{uid}`).
+
+## Receipt extraction
+Callable `extractReceipt({ receiptId, mimeType })` returns `{ expenseId, merchant, totalAmount }` and writes a DRAFT `users/{uid}/expenses/{receiptId}` (`source: "AI"`; additive item fields `quantity`, `unitAmount`; nullable `categoryId`). Errors: `unauthenticated`, `invalid-argument`, `not-found`, `failed-precondition` (`details.reason` `UNREADABLE` or `NOT_DRAFT`), `internal`. In the Functions emulator, `functions/.env.local` (`RECEIPT_EXTRACTOR=fake`) swaps Gemini for a fake extractor; a file whose content starts with `UNREADABLE` simulates a blurry receipt.
