@@ -68,23 +68,23 @@ describe('AppShell', () => {
     expect(wrapper.find('[data-testid="bottom-nav"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="nav-drawer"]').exists()).toBe(false)
     expect(wrapper.find('[data-testid="scan-fab"]').exists()).toBe(true)
-    for (const label of ['Dashboard', 'Cards', 'Budgets']) {
+    for (const label of ['Dashboard', 'Expenses', 'Cards', 'Budgets']) {
       expect(wrapper.find('[data-testid="bottom-nav"]').text()).toContain(label)
     }
   })
 
-  it('shows drawer with the four destinations and no bottom nav on desktop', async () => {
+  it('shows drawer with the five destinations and no bottom nav on desktop', async () => {
     const { wrapper } = await mountShell(1280)
     expect(wrapper.find('[data-testid="nav-drawer"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="bottom-nav"]').exists()).toBe(false)
     const text = wrapper.find('[data-testid="nav-drawer"]').text()
-    for (const label of ['Dashboard', 'Scan Ticket', 'Cards', 'Budgets']) expect(text).toContain(label)
+    for (const label of ['Dashboard', 'Scan Ticket', 'Expenses', 'Cards', 'Budgets']) expect(text).toContain(label)
   })
 
-  it('keeps exactly four primary destinations', async () => {
+  it('keeps exactly five primary destinations', async () => {
     const { wrapper } = await mountShell(1280, '/categories')
     const ids = wrapper.findAll('[data-testid^="nav-"]:not([data-testid="nav-drawer"])').map((e) => e.attributes('data-testid'))
-    expect([...new Set(ids)].sort()).toEqual(['nav-budgets', 'nav-cards', 'nav-dashboard', 'nav-scan'])
+    expect([...new Set(ids)].sort()).toEqual(['nav-budgets', 'nav-cards', 'nav-dashboard', 'nav-expenses', 'nav-scan'])
   })
 
   it('opens categories from the Budgets view', async () => {
@@ -93,13 +93,21 @@ describe('AppShell', () => {
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/categories'))
   })
 
-  it('keeps four primary destinations on /templates and opens it from Budgets', async () => {
+  it('keeps five primary destinations on /templates and opens it from Budgets', async () => {
     const { wrapper, router } = await mountShell(1280, '/budgets')
     await wrapper.find('[data-testid="manage-templates"]').trigger('click')
     await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/templates'))
     await flushPromises()
     const ids = wrapper.findAll('[data-testid^="nav-"]:not([data-testid="nav-drawer"])').map((e) => e.attributes('data-testid'))
-    expect([...new Set(ids)].sort()).toEqual(['nav-budgets', 'nav-cards', 'nav-dashboard', 'nav-scan'])
+    expect([...new Set(ids)].sort()).toEqual(['nav-budgets', 'nav-cards', 'nav-dashboard', 'nav-expenses', 'nav-scan'])
+  })
+
+  it('opens Expenses from the bottom nav and marks it active', async () => {
+    const { wrapper, router } = await mountShell(400)
+    await wrapper.find('[data-testid="nav-expenses"]').trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/expenses'))
+    await flushPromises()
+    expect(wrapper.find('[data-testid="nav-expenses"]').classes()).toContain('v-btn--active')
   })
 
   it('navigates from bottom nav and marks the destination active', async () => {

@@ -48,3 +48,6 @@ Callable `extractReceipt({ receiptId, mimeType })` returns `{ expenseId, merchan
 
 ## Manual expenses
 For expenses without a usable receipt, use **Manual expense** (app bar button on desktop, small floating button above the bottom navigation on mobile). It creates an empty DRAFT `users/{uid}/expenses/{id}` with `source: "MANUAL"` and `receiptImageUrl: null`, then opens the draft editor. No Cloud Function is involved, and approval uses the same `approveExpense` transaction as AI drafts. Firestore rules reject any write with `status: "APPROVED"` that lacks a valid `paymentMethod` or has no `items`; deploy the rules with this feature.
+
+## Expenses screen
+**Expenses** (`/expenses`, fifth primary navigation destination) lists every expense in `users/{uid}/expenses` in real time, newest first. It defaults to Approved; switch to Draft or All and filter by month, payment method and source. The footer shows the exact total of the filtered rows (integer cents). A Draft row opens the draft editor; an Approved row opens a read-only detail at `/expenses/:id`. The screen is read-only, needs no new index or rules (one listener on the whole collection, filtered client-side), and uses a list on mobile and a data table on md+.

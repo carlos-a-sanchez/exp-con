@@ -1,0 +1,101 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { reactive } from 'vue'
+import ExpensesView from './ExpensesView.vue'
+import { useExpensesStore } from '@/stores/expenses'
+import { useCreditCardsStore } from '@/stores/creditCards'
+import type { ExpenseListItem } from '@/services/expenseListService'
+
+const push = vi.fn()
+const display = reactive({ mdAndUp: true })
+vi.mock('vuetify', async (orig) => ({ ...(await orig<typeof import('vuetify')>()), useDisplay: () => display }))
+vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }))
+
+const exp = (id: string, over: Partial<ExpenseListItem> = {}): ExpenseListItem => ({
+  id, status: 'APPROVED', source: 'AI', merchant: `Shop ${id}`, date: '2026-12-01', monthKey: '2026-12', receiptImageUrl: null,
+  paymentMethod: 'CASH', creditCardId: null, totalAmount: 1010, items: [], createdAt: { seconds: 1, nanoseconds: 0 }, approvedAt: null, ...over,
+})
+const $ = (id: string) => document.body.querySelector(`[data-testid="${id}"]`) as HTMLElement | null
+const $$ = (id: string) => [...document.body.querySelectorAll(`[data-testid="${id}"]`)] as HTMLElement[]
+
+async function mountView(items: ExpenseListItem[], md = true) {
+  display.mdAndUp = md
+  const pinia = createPinia()
+  setActivePinia(pinia)
+  useExpensesStore().items = items
+  useCreditCardsStore().items = [{ id: 'k1', name: 'Visa', bank: 'BBVA', last4: '4242', closingDay: 1, dueDay: 2, creditLimit: 1, active: true, createdAt: null }]
+  const w = mount({ template: '<v-app><ExpensesView /></v-app>', components: { ExpensesView } }, { global: { plugins: [pinia] }, attachTo: document.body })
+  await flushPromises()
+  return { w, store: useExpensesStore() }
+}
+
+describe('ExpensesView', () => {
+  beforeEach(() => { document.body.innerHTML = ''; push.mockClear() })
+
+  it('lists only approved expenses by default', async () => {
+    await mountView([exp('a'), exp('d', { status: 'DRAFT' })])
+    expect($$('expense-row').map((r) => r.textContent)).toEqual([expect.stringContaining('Shop a')])
+    expect($('status-approved')!.className).toContain('v-btn--active')
+  })
+
+  it('shows drafts, and all with status chips', async () => {
+    const { store } = await mountView([exp('a'), exp('d', { status: 'DRAFT' })])
+    $('status-draft')!.click()
+    await flushPromises()
+    expect(store.filters.status).toBe('DRAFT')
+    expect($$('expense-row')).toHaveLength(1)
+    expect($$('expense-row')[0].textContent).toContain('Draft')
+    $('status-all')!.click()
+    await flushPromises()
+    const rows = $$('expense-row')
+    expect(rows).toHaveLength(2)
+    expect(rows.map((r) => r.textContent).join()).toMatch(/Approved/)
+  })
+
+  it('filters by month and shows the exact total in cents', async () => {
+    const { store } = await mountView([exp('a', { totalAmount: 1010 }), exp('b', { totalAmount: 2020 }), exp('n', { monthKey: '2026-11', totalAmount: 99 })])
+    expect($('expenses-total')!.textContent).toContain('31.29')
+    store.filters.month = '2026-12'
+    await flushPromises()
+    expect($$('expense-row')).toHaveLength(2)
+    expect($('expenses-total')!.textContent).toContain('30.30')
+  })
+
+  it('shows placeholder merchant, source chip and card name', async () => {
+    await mountView([exp('a', { merchant: '', source: 'MANUAL', paymentMethod: 'CREDIT_CARD', creditCardId: 'k1' })])
+    const t = $$('expense-row')[0].textContent!
+    expect(t).toContain('(No merchant)')
+    expect(t).toContain('Manual')
+    expect(t).toContain('Visa')
+    expect(t).toContain('Approved')
+  })
+
+  it('shows an empty state when nothing matches', async () => {
+    await mountView([])
+    expect($('expenses-empty')).not.toBeNull()
+    expect($('expenses-total')!.textContent).toContain('0.00')
+  })
+
+  it('opens drafts in review and approved expenses in the read-only detail', async () => {
+    const { store } = await mountView([exp('a'), exp('d', { status: 'DRAFT' })])
+    store.filters.status = 'ALL'
+    await flushPromises()
+    for (const r of $$('expense-row')) r.click()
+    expect(push).toHaveBeenCalledWith('/expenses/a')
+    expect(push).toHaveBeenCalledWith('/drafts/d')
+  })
+
+  it.each([[true, 'expenses-table', 'expenses-list'], [false, 'expenses-list', 'expenses-table']])('uses the right layout (md=%s)', async (md, yes, no) => {
+    await mountView([exp('a')], md)
+    expect($(yes)).not.toBeNull()
+    expect($(no)).toBeNull()
+  })
+
+  it('shows a load error', async () => {
+    const { store } = await mountView([])
+    store.error = 'Could not load expenses. Please try again.'
+    await flushPromises()
+    expect($('expenses-error')).not.toBeNull()
+  })
+})

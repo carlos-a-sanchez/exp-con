@@ -1,0 +1,69 @@
+<script setup lang="ts">
+import { useRouter } from 'vue-router'
+import { useDisplay } from 'vuetify'
+import { useExpensesStore } from '@/stores/expenses'
+import { useCreditCardsStore } from '@/stores/creditCards'
+import { formatCents } from '@/domain/money'
+import type { ExpenseListItem } from '@/services/expenseListService'
+import ExpenseFilters from '@/components/ExpenseFilters.vue'
+
+const store = useExpensesStore()
+const cards = useCreditCardsStore()
+const router = useRouter()
+const { mdAndUp } = useDisplay()
+
+const headers = [
+  { title: 'Merchant', key: 'merchant', sortable: false },
+  { title: 'Date', key: 'date', sortable: false },
+  { title: 'Status', key: 'status', sortable: false },
+  { title: 'Source', key: 'source', sortable: false },
+  { title: 'Total', key: 'totalAmount', align: 'end' as const, sortable: false },
+]
+
+const merchant = (e: ExpenseListItem) => e.merchant.trim() || '(No merchant)'
+const statusLabel = (e: ExpenseListItem) => (e.status === 'APPROVED' ? 'Approved' : 'Draft')
+const sourceLabel = (e: ExpenseListItem) => (e.source === 'AI' ? 'AI' : 'Manual')
+const cardName = (e: ExpenseListItem) => (e.paymentMethod === 'CREDIT_CARD' && e.creditCardId ? cards.resolve(e.creditCardId).name : '')
+const open = (e: ExpenseListItem) => router.push(e.status === 'DRAFT' ? `/drafts/${e.id}` : `/expenses/${e.id}`)
+</script>
+
+<template>
+  <v-container>
+    <h1 class="text-h5 mb-4">Expenses</h1>
+    <v-alert v-if="store.error" type="error" class="mb-4" data-testid="expenses-error">{{ store.error }}</v-alert>
+
+    <v-expansion-panels v-if="!mdAndUp" class="mb-4">
+      <v-expansion-panel title="Filters"><v-expansion-panel-text><ExpenseFilters v-model="store.filters" :months="store.months" /></v-expansion-panel-text></v-expansion-panel>
+    </v-expansion-panels>
+    <ExpenseFilters v-else v-model="store.filters" :months="store.months" class="mb-4" />
+
+    <v-skeleton-loader v-if="store.loading" type="list-item-two-line@3" />
+    <div v-else-if="!store.filtered.length" class="text-medium-emphasis" data-testid="expenses-empty">No expenses match these filters.</div>
+    <v-data-table
+      v-else-if="mdAndUp" :headers="headers" :items="store.filtered" density="compact" hide-default-footer :items-per-page="-1"
+      :row-props="() => ({ 'data-testid': 'expense-row', style: 'cursor: pointer' })" data-testid="expenses-table"
+      @click:row="(_: Event, { item }: { item: ExpenseListItem }) => open(item)"
+    >
+      <template #item.merchant="{ item }">
+        {{ merchant(item) }}<span v-if="cardName(item)" class="text-medium-emphasis"> · {{ cardName(item) }}</span>
+      </template>
+      <template #item.status="{ item }"><v-chip size="small" :color="item.status === 'APPROVED' ? 'success' : undefined">{{ statusLabel(item) }}</v-chip></template>
+      <template #item.source="{ item }"><v-chip size="small">{{ sourceLabel(item) }}</v-chip></template>
+      <template #item.totalAmount="{ item }">{{ formatCents(item.totalAmount) }}</template>
+    </v-data-table>
+    <v-list v-else lines="two" data-testid="expenses-list">
+      <v-list-item
+        v-for="e in store.filtered" :key="e.id" data-testid="expense-row" :title="merchant(e)"
+        :subtitle="cardName(e) ? `${e.date} · ${cardName(e)}` : e.date" @click="open(e)"
+      >
+        <template #append>
+          <v-chip size="small" class="mr-1" :color="e.status === 'APPROVED' ? 'success' : undefined">{{ statusLabel(e) }}</v-chip>
+          <v-chip size="small" class="mr-3">{{ sourceLabel(e) }}</v-chip>
+          <span>{{ formatCents(e.totalAmount) }}</span>
+        </template>
+      </v-list-item>
+    </v-list>
+
+    <div class="text-h6 text-end mt-4" data-testid="expenses-total">Total: {{ formatCents(store.total) }}</div>
+  </v-container>
+</template>
