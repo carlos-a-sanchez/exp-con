@@ -41,6 +41,11 @@ export function setDate(d: Draft, date: string): Draft | null {
   return validDate(date) ? { ...d, date, monthKey: date.slice(0, 7) } : null
 }
 
+export const emptyManualDraft = (today: string): Draft => ({
+  status: 'DRAFT', source: 'MANUAL', merchant: '', date: today, monthKey: today.slice(0, 7), receiptImageUrl: null,
+  paymentMethod: null, creditCardId: null, totalAmount: 0, items: [], createdAt: null, approvedAt: null,
+})
+
 export const setPaymentMethod = (d: Draft, paymentMethod: PaymentMethod | null): Draft =>
   ({ ...d, paymentMethod, creditCardId: paymentMethod === 'CREDIT_CARD' ? d.creditCardId : null })
 

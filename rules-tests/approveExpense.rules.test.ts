@@ -132,3 +132,61 @@ describe('approved expenses and access rules', () => {
       expect(await read(E)).toMatchObject({ status: 'DRAFT' })
     })
 })
+
+describe('approved expense data validity', () => {
+  const approved = (over: Record<string, unknown> = {}) => expense({ status: 'APPROVED', ...over })
+
+  it.each([['AI'], ['MANUAL']])('allows a valid %s approval and a valid APPROVED create', async (source) => {
+    await seed(expense({ source }))
+    await approve()
+    expect(await read(E)).toMatchObject({ status: 'APPROVED', source })
+    const db = env.authenticatedContext('A').firestore()
+    await assertSucceeds(setDoc(doc(db, 'users/A/expenses/d2'), approved({ source })))
+  })
+
+  it.each([
+    ['zero items', { items: [], totalAmount: 0 }],
+    ['no payment method', { paymentMethod: null }],
+    ['an invalid payment method', { paymentMethod: 'CHEQUE' }],
+  ])('denies an APPROVED write with %s', async (_n, over) => {
+    await seed(expense({ source: 'MANUAL', ...over }))
+    const db = env.authenticatedContext('A').firestore()
+    await assertFails(setDoc(doc(db, 'users/A/expenses/d2'), approved({ source: 'MANUAL', ...over })))
+    await assertFails(updateDoc(doc(db, E), { status: 'APPROVED' }))
+    expect(await read(E)).toMatchObject({ status: 'DRAFT' })
+  })
+
+  it.each([['another user', () => env.authenticatedContext('B')], ['unauthenticated', () => env.unauthenticatedContext()]])(
+    'denies %s creating an APPROVED expense', async (_n, ctx) => {
+      await assertFails(setDoc(doc(ctx().firestore(), 'users/A/expenses/d2'), approved()))
+    })
+})
+
+describe('manual drafts', () => {
+  const manual = expense({ source: 'MANUAL', merchant: '', items: [], totalAmount: 0, paymentMethod: null })
+
+  it('owner can create an empty manual DRAFT without touching balances', async () => {
+    await seed()
+    const db = env.authenticatedContext('A').firestore()
+    await assertSucceeds(setDoc(doc(db, 'users/A/expenses/m1'), manual))
+    expect(await read(M)).toEqual(month)
+    expect(await read(`${M}/categories/A`)).toEqual(cat('A', 10000, 0))
+  })
+
+  it('denies other users and unauthenticated clients creating or reading it', async () => {
+    await env.withSecurityRulesDisabled((c) => setDoc(doc(c.firestore(), 'users/A/expenses/m1'), manual))
+    for (const ctx of [env.authenticatedContext('B'), env.unauthenticatedContext()]) {
+      const db = ctx.firestore()
+      await assertFails(getDoc(doc(db, 'users/A/expenses/m1')))
+      await assertFails(setDoc(doc(db, 'users/A/expenses/m2'), manual))
+    }
+  })
+
+  it('approving a manual draft deducts each item from its own category in integer cents', async () => {
+    await seed(expense({ source: 'MANUAL' }))
+    await approve()
+    expect((await read(`${M}/categories/A`))?.spentAmount).toBe(2000)
+    expect((await read(`${M}/categories/B`))?.spentAmount).toBe(3500)
+    expect(await read(E)).toMatchObject({ status: 'APPROVED', source: 'MANUAL' })
+  })
+})

@@ -45,3 +45,6 @@ See `.env.example`. In dev, the app connects to the emulators unless `VITE_USE_E
 
 ## Receipt extraction
 Callable `extractReceipt({ receiptId, mimeType })` returns `{ expenseId, merchant, totalAmount }` and writes a DRAFT `users/{uid}/expenses/{receiptId}` (`source: "AI"`; additive item fields `quantity`, `unitAmount`; nullable `categoryId`). Errors: `unauthenticated`, `invalid-argument`, `not-found`, `failed-precondition` (`details.reason` `UNREADABLE` or `NOT_DRAFT`), `internal`. In the Functions emulator, `functions/.env.local` (`RECEIPT_EXTRACTOR=fake`) swaps Gemini for a fake extractor; a file whose content starts with `UNREADABLE` simulates a blurry receipt.
+
+## Manual expenses
+For expenses without a usable receipt, use **Manual expense** (app bar button on desktop, small floating button above the bottom navigation on mobile). It creates an empty DRAFT `users/{uid}/expenses/{id}` with `source: "MANUAL"` and `receiptImageUrl: null`, then opens the draft editor. No Cloud Function is involved, and approval uses the same `approveExpense` transaction as AI drafts. Firestore rules reject any write with `status: "APPROVED"` that lacks a valid `paymentMethod` or has no `items`; deploy the rules with this feature.

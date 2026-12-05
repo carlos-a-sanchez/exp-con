@@ -38,6 +38,11 @@ describe('DraftsView', () => {
     expect(rows[1].textContent).toContain('Manual')
   })
 
+  it('shows a placeholder when a manual draft has no merchant yet', () => {
+    mountView([draft('1', { source: 'MANUAL', merchant: '' })])
+    expect($$('draft-row')[0].textContent).toContain('(No merchant)')
+  })
+
   it('confirms an approval when arriving with ?approved=1', () => {
     route.query = { approved: '1' }
     mountView([])

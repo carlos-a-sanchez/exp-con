@@ -1,7 +1,7 @@
 import { ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { useAuthStore } from '@/stores/auth'
-import type { Draft } from '@/domain/draft'
+import { emptyManualDraft, type Draft } from '@/domain/draft'
 import { useReceiptsStore } from '@/stores/receipts'
 import { useCategoriesStore } from '@/stores/categories'
 import type { DraftItem, DraftPatch, ExpenseDraftService } from '@/services/expenseDraftService'
@@ -34,6 +34,8 @@ export const useDraftsStore = defineStore('drafts', () => {
   const saveError = ref<string | null>(null)
   const approving = ref(false)
   const approveError = ref<string | null>(null)
+  const creating = ref(false)
+  const createError = ref<string | null>(null)
   let unsubList: (() => void) | null = null
   let unsubOne: (() => void) | null = null
   let timer: ReturnType<typeof setTimeout> | null = null
@@ -177,5 +179,22 @@ export const useDraftsStore = defineStore('drafts', () => {
     }
   }
 
-  return { items, loading, error, draft, notFound, saveError, approving, approveError, approve, start, stop, init, open, edit, flush, close, imageUrl: (p: string) => svc().getImageUrl(p) }
+  async function createManual(): Promise<string | null> {
+    if (creating.value || !auth.uid) return null
+    creating.value = true
+    createError.value = null
+    try {
+      const t = new Date()
+      const today = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`
+      return await svc().createManual(auth.uid, emptyManualDraft(today))
+    } catch (e) {
+      if (import.meta.env.DEV) console.error('[drafts]', e)
+      createError.value = 'Could not create the manual expense. Please try again.'
+      return null
+    } finally {
+      creating.value = false
+    }
+  }
+
+  return { creating, createError, createManual, items, loading, error, draft, notFound, saveError, approving, approveError, approve, start, stop, init, open, edit, flush, close, imageUrl: (p: string) => svc().getImageUrl(p) }
 })

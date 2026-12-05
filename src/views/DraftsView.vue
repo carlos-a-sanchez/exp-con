@@ -20,7 +20,7 @@ const route = useRoute()
     <v-list v-else lines="two">
       <v-list-item
         v-for="d in store.items" :key="d.id" data-testid="draft-row"
-        :title="d.merchant" :subtitle="d.date" @click="router.push(`/drafts/${d.id}`)"
+        :title="d.merchant.trim() || '(No merchant)'" :subtitle="d.date" @click="router.push(`/drafts/${d.id}`)"
       >
         <template #append>
           <v-chip size="small" class="mr-3">{{ d.source === 'AI' ? 'AI' : 'Manual' }}</v-chip>

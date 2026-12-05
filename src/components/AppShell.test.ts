@@ -7,7 +7,14 @@ import * as components from 'vuetify/components'
 import * as directives from 'vuetify/directives'
 import { createAppRouter } from '@/router'
 import { useAuthStore } from '@/stores/auth'
+import { setExpenseDraftService } from '@/stores/drafts'
 import AppShell from './AppShell.vue'
+
+const createManual = vi.fn(async (_u: string, _d: unknown) => 'm1')
+const fakeDrafts = () => ({
+  subscribeDrafts: vi.fn(() => () => {}), subscribeDraft: vi.fn(() => () => {}), save: vi.fn(async () => {}),
+  createManual, getImageUrl: vi.fn(async () => ''),
+})
 
 async function mountShell(width: number, path = '/dashboard') {
   const pinia = createPinia()
@@ -30,7 +37,31 @@ async function mountShell(width: number, path = '/dashboard') {
 }
 
 describe('AppShell', () => {
-  beforeEach(() => { document.body.innerHTML = '' })
+  beforeEach(() => { document.body.innerHTML = ''; createManual.mockClear(); setExpenseDraftService(fakeDrafts()) })
+
+  it('shows a Manual expense button on desktop that creates a draft and opens it', async () => {
+    const { wrapper, router } = await mountShell(1280)
+    await wrapper.find('[data-testid="manual-expense"]').trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/drafts/m1'))
+    expect(createManual).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows a secondary Manual expense action on mobile that creates a draft and opens it', async () => {
+    const { wrapper, router } = await mountShell(400)
+    expect(wrapper.find('[data-testid="scan-fab"]').exists()).toBe(true)
+    await wrapper.find('[data-testid="manual-expense"]').trigger('click')
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/drafts/m1'))
+  })
+
+  it('shows an error and stays put when creation fails', async () => {
+    createManual.mockRejectedValueOnce(new Error('x'))
+    const { wrapper, router } = await mountShell(1280)
+    await wrapper.find('[data-testid="manual-expense"]').trigger('click')
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe('/dashboard')
+    expect(document.body.textContent).toMatch(/could not create/i)
+  })
+
 
   it('shows bottom navigation with FAB and no drawer on mobile', async () => {
     const { wrapper } = await mountShell(400)

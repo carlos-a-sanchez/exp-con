@@ -31,6 +31,7 @@ const svc = {
   subscribeDrafts: vi.fn(() => () => {}),
   subscribeDraft: vi.fn(),
   save: vi.fn(async () => {}),
+  createManual: vi.fn(async () => 'n1'),
   getImageUrl: vi.fn(async (p: string) => `https://img/${p}`),
 } satisfies ExpenseDraftService
 
@@ -241,5 +242,36 @@ describe('DraftReviewView layout', () => {
     expect($('receipt-image')).toBeNull()
     expect($('image-thumb')).toBeNull()
     expect($('merchant-input')).not.toBeNull()
+  })
+})
+
+describe('DraftReviewView manual draft', () => {
+  beforeEach(() => { document.body.innerHTML = '' })
+  const manual = (over: Partial<DraftItem> = {}) => draft({ source: 'MANUAL', receiptImageUrl: null, merchant: '', items: [], totalAmount: 0, ...over })
+
+  it.each([true, false])('has no image pane, thumbnail or Try Again (md=%s)', async (md) => {
+    mountView(manual(), md)
+    await flushPromises()
+    expect($('split-pane')).toBeNull()
+    expect($('image-thumb')).toBeNull()
+    expect($('receipt-image')).toBeNull()
+    expect(document.body.textContent).not.toMatch(/try again/i)
+  })
+
+  it('disables Approve for a new empty draft', async () => {
+    mountView(manual())
+    await flushPromises()
+    expect(($('approve') as HTMLButtonElement).disabled).toBe(true)
+    expect($('total')!.textContent).toContain('0.00')
+  })
+
+  it('disables Approve for Credit Card without a card', async () => {
+    mountView(manual({
+      merchant: 'Tips', paymentMethod: 'CREDIT_CARD',
+      items: [{ itemId: 'a', description: 'Tip', quantity: 1, unitAmount: 500, amount: 500, categoryId: 'c1', aiConfidence: 0 }],
+      totalAmount: 500,
+    }))
+    await flushPromises()
+    expect(($('approve') as HTMLButtonElement).disabled).toBe(true)
   })
 })

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useDraftsStore, setExpenseDraftService, setExpenseApprovalService } from './drafts'
 import { useAuthStore } from './auth'
-import { addItem, setItemAmount } from '@/domain/draft'
+import { addItem, emptyManualDraft, setItemAmount } from '@/domain/draft'
 import type { DraftItem, ExpenseDraftService } from '@/services/expenseDraftService'
 import { ApprovalError, type ExpenseApprovalService } from '@/services/expenseApprovalService'
 import { useCategoriesStore } from './categories'
@@ -28,6 +28,7 @@ function fakeService() {
     subscribeDrafts: vi.fn((_u: string, d: typeof onList, e: typeof onErr) => { onList = d; onErr = e; return unsubList }),
     subscribeDraft: vi.fn((_u: string, _i: string, d: typeof onOne, e: typeof onErr) => { onOne = d; onErr = e; return unsubOne }),
     save: vi.fn(async () => {}),
+    createManual: vi.fn(async (_u: string, _d: ReturnType<typeof emptyManualDraft>) => 'new1'),
     getImageUrl: vi.fn(async (p: string) => `https://x/${p}`),
   } satisfies ExpenseDraftService
   return { svc, unsubList, unsubOne, list: (i: DraftItem[]) => onList(i), one: (i: DraftItem | null) => onOne(i), fail: (e: unknown) => onErr(e) }
@@ -228,5 +229,49 @@ describe('drafts store approve', () => {
     release()
     await first
     expect(approve).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('drafts store createManual', () => {
+  let f: ReturnType<typeof fakeService>
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    f = fakeService()
+    setExpenseDraftService(f.svc)
+    useAuthStore().user = { uid: 'u1', email: null, displayName: null }
+  })
+
+  it('creates an empty manual draft for today and returns its id', async () => {
+    const s = useDraftsStore()
+    expect(await s.createManual()).toBe('new1')
+    expect(f.svc.createManual).toHaveBeenCalledTimes(1)
+    const [uid, d] = f.svc.createManual.mock.calls[0]
+    expect(uid).toBe('u1')
+    expect(d).toMatchObject({ status: 'DRAFT', source: 'MANUAL', receiptImageUrl: null, items: [], totalAmount: 0 })
+    expect(d.date).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+    expect(d.monthKey).toBe(d.date.slice(0, 7))
+  })
+
+  it('sets an error and returns null on failure', async () => {
+    f.svc.createManual.mockRejectedValueOnce(new Error('x'))
+    const s = useDraftsStore()
+    expect(await s.createManual()).toBeNull()
+    expect(s.createError).toMatch(/could not create/i)
+  })
+
+  it('ignores a second call while in flight', async () => {
+    let release = (_id: string) => {}
+    f.svc.createManual.mockImplementationOnce(() => new Promise<string>((r) => { release = r }))
+    const s = useDraftsStore()
+    const first = s.createManual()
+    expect(await s.createManual()).toBeNull()
+    release('n2')
+    expect(await first).toBe('n2')
+    expect(f.svc.createManual).toHaveBeenCalledTimes(1)
+  })
+
+  it('never touches budgets or statements (service has no such methods)', async () => {
+    await useDraftsStore().createManual()
+    expect(Object.keys(f.svc).sort()).toEqual(['createManual', 'getImageUrl', 'save', 'subscribeDraft', 'subscribeDrafts'])
   })
 })

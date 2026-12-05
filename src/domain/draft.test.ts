@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Expense } from '@shared/types'
 import {
-  addItem, canApprove, recomputeTotal, removeItem, setDate, setItemAmount, setItemCategory,
+  addItem, canApprove, emptyManualDraft, recomputeTotal, removeItem, setDate, setItemAmount, setItemCategory,
   setItemDescription, setPaymentMethod, validateDraft,
 } from './draft'
 
@@ -109,5 +109,21 @@ describe('approval readiness', () => {
   it('empty merchant or description', () => {
     expect(canApprove({ ...valid(), merchant: ' ' }, ids)).toBe(false)
     expect(canApprove(setItemDescription(valid(), 'a', ' '), ids)).toBe(false)
+  })
+})
+
+describe('emptyManualDraft', () => {
+  it('builds an empty MANUAL draft for today', () => {
+    expect(emptyManualDraft('2026-12-05')).toEqual({
+      status: 'DRAFT', source: 'MANUAL', merchant: '', date: '2026-12-05', monthKey: '2026-12', receiptImageUrl: null,
+      paymentMethod: null, creditCardId: null, totalAmount: 0, items: [], createdAt: null, approvedAt: null,
+    })
+  })
+  it('cannot be approved and totals stay exact in cents', () => {
+    let d = emptyManualDraft('2026-12-05')
+    expect(canApprove(d, ids)).toBe(false)
+    d = addItem(addItem(d, () => 'x'), () => 'y')
+    d = setItemAmount(setItemAmount(d, 'x', '0.10')!, 'y', '0.20')!
+    expect(d.totalAmount).toBe(30)
   })
 })
