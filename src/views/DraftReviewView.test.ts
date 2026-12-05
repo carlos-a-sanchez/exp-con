@@ -5,7 +5,8 @@ import { reactive } from 'vue'
 import DraftReviewView from './DraftReviewView.vue'
 import CategorySelector from '@/components/CategorySelector.vue'
 import CreditCardSelector from '@/components/CreditCardSelector.vue'
-import { setExpenseDraftService, useDraftsStore } from '@/stores/drafts'
+import { setExpenseApprovalService, setExpenseDraftService, useDraftsStore } from '@/stores/drafts'
+import { ApprovalError } from '@/services/expenseApprovalService'
 import { useCategoriesStore } from '@/stores/categories'
 import { useCreditCardsStore } from '@/stores/creditCards'
 import { useAuthStore } from '@/stores/auth'
@@ -13,7 +14,8 @@ import type { DraftItem, ExpenseDraftService } from '@/services/expenseDraftServ
 
 const display = reactive({ mdAndUp: true })
 vi.mock('vuetify', async (orig) => ({ ...(await orig<typeof import('vuetify')>()), useDisplay: () => display }))
-vi.mock('vue-router', () => ({ useRoute: () => ({ params: { expenseId: 'd1' } }), useRouter: () => ({ push: vi.fn() }) }))
+const push = vi.hoisted(() => vi.fn())
+vi.mock('vue-router', () => ({ useRoute: () => ({ params: { expenseId: 'd1' } }), useRouter: () => ({ push }) }))
 
 const draft = (over: Partial<DraftItem> = {}): DraftItem => ({
   id: 'd1', status: 'DRAFT', source: 'AI', merchant: 'Store', date: '2026-11-30', monthKey: '2026-11',
@@ -32,6 +34,8 @@ const svc = {
   getImageUrl: vi.fn(async (p: string) => `https://img/${p}`),
 } satisfies ExpenseDraftService
 
+const approveSvc = { approve: vi.fn(async (_u: string, _i: string) => {}) }
+
 const $ = (id: string) => document.body.querySelector(`[data-testid="${id}"]`) as HTMLElement | null
 const $$ = (id: string) => [...document.body.querySelectorAll(`[data-testid="${id}"]`)] as HTMLElement[]
 const inputOf = (el: HTMLElement) => (el.tagName === 'INPUT' ? el : el.querySelector('input')) as HTMLInputElement
@@ -49,6 +53,7 @@ function mountView(doc: DraftItem | null = draft(), md = true) {
   vi.clearAllMocks()
   svc.subscribeDraft.mockImplementation((_u: string, _i: string, cb: (d: DraftItem | null) => void) => { cb(doc); return () => {} })
   setExpenseDraftService(svc)
+  setExpenseApprovalService(approveSvc)
   useAuthStore().user = { uid: 'u1', email: null, displayName: null }
   useCategoriesStore().items = [{ id: 'c1', name: 'Groceries', icon: 'mdi-cart', color: '#0a0', active: true, createdAt: null }]
   useCreditCardsStore().items = [{ id: 'k1', name: 'Visa', bank: 'BBVA', last4: '4242', closingDay: 1, dueDay: 2, creditLimit: 1, active: true, createdAt: null }]
@@ -165,6 +170,39 @@ describe('DraftReviewView payment and approval', () => {
     $('pm-CASH')!.click()
     await flushPromises()
     expect(store.draft).toMatchObject({ paymentMethod: 'CASH', creditCardId: null })
+  })
+
+  it('Approve calls the approval service, then goes to Drafts with a confirmation', async () => {
+    mountView(complete())
+    await flushPromises()
+    $('approve')!.click()
+    await flushPromises()
+    expect(approveSvc.approve).toHaveBeenCalledWith('u1', 'd1')
+    expect(push).toHaveBeenCalledWith({ name: 'drafts', query: { approved: '1' } })
+  })
+
+  it('Approve is disabled while approving', async () => {
+    let release = () => {}
+    const { store } = mountView(complete())
+    await flushPromises()
+    approveSvc.approve.mockImplementationOnce(() => new Promise<void>((r) => { release = r }))
+    $('approve')!.click()
+    await flushPromises()
+    expect(store.approving).toBe(true)
+    expect(($('approve') as HTMLButtonElement).disabled).toBe(true)
+    release()
+    await flushPromises()
+  })
+
+  it('shows the error and keeps the draft open when approval fails', async () => {
+    mountView(complete())
+    await flushPromises()
+    approveSvc.approve.mockRejectedValueOnce(new ApprovalError('BUDGET_MISSING', 'No budget exists for 2026-11; create it first.'))
+    $('approve')!.click()
+    await flushPromises()
+    expect($('approve-error')!.textContent).toContain('No budget exists for 2026-11')
+    expect(push).not.toHaveBeenCalled()
+    expect(($('approve') as HTMLButtonElement).disabled).toBe(false)
   })
 
   it('zero items disables Approve and total is 0.00', async () => {

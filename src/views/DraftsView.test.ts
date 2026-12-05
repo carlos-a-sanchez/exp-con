@@ -6,7 +6,8 @@ import { useDraftsStore } from '@/stores/drafts'
 import type { DraftItem } from '@/services/expenseDraftService'
 
 const push = vi.fn()
-vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }))
+const route = vi.hoisted(() => ({ query: {} as Record<string, string> }))
+vi.mock('vue-router', () => ({ useRouter: () => ({ push }), useRoute: () => route }))
 
 const draft = (id: string, over: Partial<DraftItem> = {}): DraftItem => ({
   id, status: 'DRAFT', source: 'AI', merchant: `Shop ${id}`, date: '2026-11-30', monthKey: '2026-11', receiptImageUrl: null,
@@ -24,7 +25,7 @@ function mountView(items: DraftItem[]) {
 }
 
 describe('DraftsView', () => {
-  beforeEach(() => { document.body.innerHTML = ''; push.mockClear() })
+  beforeEach(() => { document.body.innerHTML = ''; push.mockClear(); route.query = {} })
 
   it('lists drafts with merchant, date, total and source label', () => {
     mountView([draft('1'), draft('2', { source: 'MANUAL' })])
@@ -35,6 +36,12 @@ describe('DraftsView', () => {
     expect(rows[0].textContent).toContain('1,234.56')
     expect(rows[0].textContent).toContain('AI')
     expect(rows[1].textContent).toContain('Manual')
+  })
+
+  it('confirms an approval when arriving with ?approved=1', () => {
+    route.query = { approved: '1' }
+    mountView([])
+    expect($('approved-notice')).not.toBeNull()
   })
 
   it('shows an empty state', () => {

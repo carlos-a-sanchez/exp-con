@@ -16,6 +16,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
           { path: 'drafts', name: 'drafts', component: () => import('@/views/DraftsView.vue') },
           { path: 'drafts/:expenseId', name: 'draft-review', component: () => import('@/views/DraftReviewView.vue') },
           { path: 'cards', name: 'cards', component: () => import('@/views/CardsView.vue') },
+          { path: 'cards/:cardId/charges', name: 'card-charges', component: () => import('@/views/CardChargesView.vue') },
           { path: 'budgets', name: 'budgets', component: () => import('@/views/BudgetsView.vue') },
           { path: 'categories', name: 'categories', component: () => import('@/views/CategoriesView.vue') },
           { path: 'templates', name: 'templates', component: () => import('@/views/TemplatesView.vue') },

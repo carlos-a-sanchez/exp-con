@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import { useCreditCardsStore } from '@/stores/creditCards'
 import { formatCents } from '@/domain/money'
 import type { CreditCardRawInput } from '@/domain/creditCard'
 
 const store = useCreditCardsStore()
+const router = useRouter()
+const openCharges = (id: string) => router.push({ name: 'card-charges', params: { cardId: id } })
 const { smAndDown } = useDisplay()
 const dialog = ref(false)
 const editingId = ref<string | null>(null)
@@ -77,6 +80,7 @@ const limit = (cents: number) => formatCents(cents)
           :subtitle="`${c.bank} •••• ${c.last4} · closes ${c.closingDay} · due ${c.dueDay} · ${limit(c.creditLimit)}`"
         >
           <template #append>
+            <v-btn icon="mdi-receipt-text" variant="text" :aria-label="`Charges ${c.name}`" :data-testid="`charges-${c.id}`" @click="openCharges(c.id)" />
             <v-btn icon="mdi-pencil" variant="text" :aria-label="`Edit ${c.name}`" :data-testid="`edit-${c.id}`" @click="openEdit(c.id)" />
             <v-btn icon="mdi-delete" variant="text" :aria-label="`Delete ${c.name}`" :data-testid="`delete-${c.id}`" @click="deletingId = c.id" />
           </template>
@@ -86,6 +90,7 @@ const limit = (cents: number) => formatCents(cents)
         <template #item.last4="{ item }">•••• {{ item.last4 }}</template>
         <template #item.creditLimit="{ item }">{{ limit(item.creditLimit) }}</template>
         <template #item.actions="{ item }">
+          <v-btn icon="mdi-receipt-text" variant="text" size="small" :aria-label="`Charges ${item.name}`" :data-testid="`charges-${item.id}`" @click="openCharges(item.id)" />
           <v-btn icon="mdi-pencil" variant="text" size="small" :aria-label="`Edit ${item.name}`" :data-testid="`edit-${item.id}`" @click="openEdit(item.id)" />
           <v-btn icon="mdi-delete" variant="text" size="small" :aria-label="`Delete ${item.name}`" :data-testid="`delete-${item.id}`" @click="deletingId = item.id" />
         </template>

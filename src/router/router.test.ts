@@ -19,7 +19,7 @@ function setup(signedIn: boolean | 'pending') {
 describe('route guard', () => {
   beforeEach(() => setActivePinia(createPinia()))
 
-  it.each(['/dashboard', '/cards', '/budgets', '/scan', '/categories', '/templates', '/drafts', '/drafts/x', '/nope/unknown'])(
+  it.each(['/dashboard', '/cards', '/budgets', '/scan', '/categories', '/templates', '/drafts', '/drafts/x', '/cards/k1/charges', '/nope/unknown'])(
     'redirects signed-out user from %s to /login',
     async (path) => {
       const { router } = setup(false)

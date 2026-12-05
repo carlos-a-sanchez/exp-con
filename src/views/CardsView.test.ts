@@ -47,6 +47,9 @@ function mountView(items = [card('1', 'Visa'), card('2', 'Old', false)]) {
 
 const openCreate = async () => { $('add-card')!.click(); await flushPromises() }
 
+const push = vi.hoisted(() => vi.fn())
+vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }))
+
 describe('CardsView', () => {
   beforeEach(() => { document.body.innerHTML = '' })
 
@@ -65,6 +68,14 @@ describe('CardsView', () => {
     expect(text).toContain('15')
     expect(text).toContain('50,000.00')
     expect(text).not.toContain('Old')
+  })
+
+  it('opens the card charges drill-down', async () => {
+    mountView()
+    const btn = body().querySelector('[data-testid^="charges-"]') as HTMLElement
+    btn.click()
+    await flushPromises()
+    expect(push).toHaveBeenCalledWith({ name: 'card-charges', params: { cardId: expect.any(String) } })
   })
 
   it('creates a card from the dialog with cents and trimmed text', async () => {

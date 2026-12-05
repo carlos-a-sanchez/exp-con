@@ -2,13 +2,23 @@ import { ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { useAuthStore } from '@/stores/auth'
 import type { Draft } from '@/domain/draft'
+import { useReceiptsStore } from '@/stores/receipts'
+import { useCategoriesStore } from '@/stores/categories'
 import type { DraftItem, DraftPatch, ExpenseDraftService } from '@/services/expenseDraftService'
+import { ApprovalError, type ExpenseApprovalService } from '@/services/expenseApprovalService'
 
 let service: ExpenseDraftService | null = null
 export const setExpenseDraftService = (s: ExpenseDraftService) => { service = s }
 const svc = (): ExpenseDraftService => {
   if (!service) throw new Error('ExpenseDraftService not configured')
   return service
+}
+
+let approvalService: ExpenseApprovalService | null = null
+export const setExpenseApprovalService = (s: ExpenseApprovalService) => { approvalService = s }
+const approvalSvc = (): ExpenseApprovalService => {
+  if (!approvalService) throw new Error('ExpenseApprovalService not configured')
+  return approvalService
 }
 
 const SAVE_DELAY_MS = 400
@@ -22,6 +32,8 @@ export const useDraftsStore = defineStore('drafts', () => {
   const draft = ref<DraftItem | null>(null)
   const notFound = ref(false)
   const saveError = ref<string | null>(null)
+  const approving = ref(false)
+  const approveError = ref<string | null>(null)
   let unsubList: (() => void) | null = null
   let unsubOne: (() => void) | null = null
   let timer: ReturnType<typeof setTimeout> | null = null
@@ -67,6 +79,7 @@ export const useDraftsStore = defineStore('drafts', () => {
     draft.value = null
     notFound.value = false
     saveError.value = null
+    approveError.value = null
     if (!auth.uid) return
     unsubOne = svc().subscribeDraft(
       auth.uid,
@@ -133,5 +146,36 @@ export const useDraftsStore = defineStore('drafts', () => {
     notFound.value = false
   }
 
-  return { items, loading, error, draft, notFound, saveError, start, stop, init, open, edit, flush, close, imageUrl: (p: string) => svc().getImageUrl(p) }
+  async function approve(): Promise<boolean> {
+    if (approving.value || !draft.value || !auth.uid || !openId) return false
+    const uid = auth.uid
+    const id = openId
+    approving.value = true
+    approveError.value = null
+    try {
+      await flush()
+      if (saveError.value) throw new Error('save failed')
+      await approvalSvc().approve(uid, id)
+      const receipts = useReceiptsStore()
+      if (receipts.result?.expenseId === id) receipts.reset()
+      unsubOne?.()
+      unsubOne = null
+      openId = null
+      draft.value = null
+      notFound.value = false
+      return true
+    } catch (e) {
+      if (import.meta.env.DEV) console.error('[drafts]', e)
+      approveError.value = e instanceof ApprovalError
+        ? e.code === 'CATEGORY_MISSING' && e.categoryId
+          ? `Category "${useCategoriesStore().resolve(e.categoryId).name}" has no budget for this month; add it to the budget first.`
+          : e.message
+        : 'Could not approve the expense. Please try again.'
+      return false
+    } finally {
+      approving.value = false
+    }
+  }
+
+  return { items, loading, error, draft, notFound, saveError, approving, approveError, approve, start, stop, init, open, edit, flush, close, imageUrl: (p: string) => svc().getImageUrl(p) }
 })

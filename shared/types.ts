@@ -76,3 +76,10 @@ export interface Expense {
   updatedAt?: { seconds: number; nanoseconds: number } | null
   approvedAt: { seconds: number; nanoseconds: number } | null
 }
+
+export interface MonthlyStatement {
+  previousRevolvingBalance: number
+  currentRevolvingCharges: number
+  totalInstallmentsDue: number
+  totalStatementBalance: number
+}

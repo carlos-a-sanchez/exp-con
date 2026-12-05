@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { useDraftsStore, setExpenseDraftService } from './drafts'
+import { useDraftsStore, setExpenseDraftService, setExpenseApprovalService } from './drafts'
 import { useAuthStore } from './auth'
 import { addItem, setItemAmount } from '@/domain/draft'
 import type { DraftItem, ExpenseDraftService } from '@/services/expenseDraftService'
+import { ApprovalError, type ExpenseApprovalService } from '@/services/expenseApprovalService'
+import { useCategoriesStore } from './categories'
+import { useReceiptsStore } from './receipts'
 
 const draft = (id: string, over: Partial<DraftItem> = {}): DraftItem => ({
   id, status: 'DRAFT', source: 'AI', merchant: id, date: '2026-11-30', monthKey: '2026-11', receiptImageUrl: null,
@@ -143,5 +146,87 @@ describe('drafts store', () => {
     s.edit((d) => setItemAmount(d, 'a', '3'))
     await vi.advanceTimersByTimeAsync(500)
     expect(s.error).toMatch(/could not save/i)
+  })
+})
+
+describe('drafts store approve', () => {
+  let f: ReturnType<typeof fakeService>
+  let approve: ReturnType<typeof vi.fn<ExpenseApprovalService['approve']>>
+  beforeEach(() => {
+    vi.useFakeTimers()
+    setActivePinia(createPinia())
+    f = fakeService()
+    approve = vi.fn(async () => {})
+    setExpenseDraftService(f.svc)
+    setExpenseApprovalService({ approve })
+    useAuthStore().user = { uid: 'u1', email: null, displayName: null }
+  })
+  afterEach(() => vi.useRealTimers())
+
+  const opened = () => {
+    const s = useDraftsStore()
+    s.open('d1')
+    f.one(draft('d1'))
+    return s
+  }
+
+  it('flushes pending edits before approving, then clears the working copy', async () => {
+    const s = opened()
+    s.edit((d) => ({ ...d, merchant: 'New' }))
+    const order: string[] = []
+    f.svc.save.mockImplementation(async () => { order.push('save') })
+    approve.mockImplementation(async () => { order.push('approve') })
+    expect(await s.approve()).toBe(true)
+    expect(order).toEqual(['save', 'approve'])
+    expect(approve).toHaveBeenCalledWith('u1', 'd1')
+    expect(s.draft).toBeNull()
+    expect(s.notFound).toBe(false)
+    expect(s.approving).toBe(false)
+  })
+
+  it('clears the Scan Ticket success card for the approved draft', async () => {
+    const s = opened()
+    const r = useReceiptsStore()
+    r.status = 'success'
+    r.result = { expenseId: 'd1', merchant: 'M', totalAmount: 1 } as never
+    await s.approve()
+    expect(r.status).toBe('idle')
+    expect(r.result).toBeNull()
+  })
+
+  it('keeps the draft and exposes the message on ApprovalError', async () => {
+    const s = opened()
+    approve.mockRejectedValue(new ApprovalError('BUDGET_MISSING', 'No budget exists for 2026-11; create it first.'))
+    expect(await s.approve()).toBe(false)
+    expect(s.approveError).toBe('No budget exists for 2026-11; create it first.')
+    expect(s.draft?.id).toBe('d1')
+    expect(s.approving).toBe(false)
+  })
+
+  it('names the missing category', async () => {
+    const s = opened()
+    useCategoriesStore().items = [{ id: 'c1', name: 'Groceries', icon: 'i', color: '#000', active: true, createdAt: null }]
+    approve.mockRejectedValue(new ApprovalError('CATEGORY_MISSING', 'x', 'c1'))
+    await s.approve()
+    expect(s.approveError).toContain('Groceries')
+  })
+
+  it('uses a generic message for unexpected errors', async () => {
+    const s = opened()
+    approve.mockRejectedValue(new Error('boom'))
+    await s.approve()
+    expect(s.approveError).toBe('Could not approve the expense. Please try again.')
+  })
+
+  it('ignores a second call while approving', async () => {
+    const s = opened()
+    let release = () => {}
+    approve.mockImplementation(() => new Promise<void>((r) => { release = r }))
+    const first = s.approve()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(await s.approve()).toBe(false)
+    release()
+    await first
+    expect(approve).toHaveBeenCalledTimes(1)
   })
 })

@@ -15,8 +15,11 @@ import { setCreditCardService, useCreditCardsStore } from './stores/creditCards'
 import { createFirebaseCreditCardService } from './services/firebaseCreditCardService'
 import { setReceiptService } from './stores/receipts'
 import { callableFor, createFirebaseReceiptService } from './services/firebaseReceiptService'
-import { setExpenseDraftService, useDraftsStore } from './stores/drafts'
+import { setExpenseApprovalService, setExpenseDraftService, useDraftsStore } from './stores/drafts'
+import { createFirebaseExpenseApprovalService } from './services/firebaseExpenseApprovalService'
 import { createFirebaseExpenseDraftService } from './services/firebaseExpenseDraftService'
+import { setCardChargesService } from './stores/cardCharges'
+import { createFirebaseCardChargesService } from './services/firebaseCardChargesService'
 import { db, functions, storage } from './firebase'
 
 const app = createApp(App)
@@ -42,7 +45,10 @@ useCreditCardsStore(pinia).init()
 setReceiptService(createFirebaseReceiptService(storage, callableFor(functions)))
 
 setExpenseDraftService(createFirebaseExpenseDraftService(db, storage))
+setExpenseApprovalService(createFirebaseExpenseApprovalService(db))
 useDraftsStore(pinia).init()
+
+setCardChargesService(createFirebaseCardChargesService(db))
 
 app.use(createAppRouter())
 app.mount('#app')

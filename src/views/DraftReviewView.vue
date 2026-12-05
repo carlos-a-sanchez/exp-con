@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import type { PaymentMethod } from '@shared/types'
 import { useDraftsStore } from '@/stores/drafts'
@@ -16,6 +16,7 @@ import ReceiptImagePane from '@/components/ReceiptImagePane.vue'
 const store = useDraftsStore()
 const categories = useCategoriesStore()
 const route = useRoute()
+const router = useRouter()
 const { mdAndUp } = useDisplay()
 const amountErrors = reactive<Record<string, boolean>>({})
 const dateError = reactive({ value: false })
@@ -32,7 +33,7 @@ const methods: { value: PaymentMethod; label: string }[] = [
 
 const onAmount = (id: string, text: string) => { amountErrors[id] = !store.edit((d) => setItemAmount(d, id, text)) }
 const onDate = (text: string) => { dateError.value = !store.edit((d) => setDate(d, text)) }
-const onApprove = () => {}
+const onApprove = async () => { if (await store.approve()) await router.push({ name: 'drafts', query: { approved: '1' } }) }
 </script>
 
 <template>
@@ -94,7 +95,11 @@ const onApprove = () => {}
           <ul v-if="issues.length" class="text-medium-emphasis my-3" data-testid="approval-issues">
             <li v-for="i in issues" :key="i">{{ i }}</li>
           </ul>
-          <v-btn color="primary" :disabled="issues.length > 0" data-testid="approve" class="mt-2" @click="onApprove">Approve</v-btn>
+          <v-alert v-if="store.approveError" type="error" class="my-3" data-testid="approve-error">{{ store.approveError }}</v-alert>
+          <v-btn
+            color="primary" :disabled="issues.length > 0 || store.approving" :loading="store.approving"
+            data-testid="approve" class="mt-2" @click="onApprove"
+          >Approve</v-btn>
         </v-col>
       </v-row>
     </template>
