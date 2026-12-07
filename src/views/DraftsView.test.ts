@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import DraftsView from './DraftsView.vue'
-import { useDraftsStore } from '@/stores/drafts'
+import { setExpenseDraftService, useDraftsStore } from '@/stores/drafts'
+import { useAuthStore } from '@/stores/auth'
 import type { DraftItem } from '@/services/expenseDraftService'
 
 const push = vi.fn()
@@ -16,16 +17,23 @@ const draft = (id: string, over: Partial<DraftItem> = {}): DraftItem => ({
 const $ = (id: string) => document.body.querySelector(`[data-testid="${id}"]`) as HTMLElement | null
 const $$ = (id: string) => [...document.body.querySelectorAll(`[data-testid="${id}"]`)] as HTMLElement[]
 
+const svc = {
+  subscribeDrafts: vi.fn(() => () => {}), subscribeDraft: vi.fn(() => () => {}), save: vi.fn(async () => {}),
+  createManual: vi.fn(async () => 'n1'), delete: vi.fn(async (_u: string, _i: string) => {}), getImageUrl: vi.fn(async () => ''),
+}
+
 function mountView(items: DraftItem[]) {
   const pinia = createPinia()
   setActivePinia(pinia)
+  setExpenseDraftService(svc)
+  useAuthStore().user = { uid: 'u1', email: null, displayName: null }
   useDraftsStore().items = items
   return mount({ template: '<v-app><DraftsView /></v-app>', components: { DraftsView } },
     { global: { plugins: [pinia] }, attachTo: document.body })
 }
 
 describe('DraftsView', () => {
-  beforeEach(() => { document.body.innerHTML = ''; push.mockClear(); route.query = {} })
+  beforeEach(() => { document.body.innerHTML = ''; push.mockClear(); svc.delete.mockClear(); route.query = {} })
 
   it('lists drafts with merchant, date, total and source label', () => {
     mountView([draft('1'), draft('2', { source: 'MANUAL' })])
@@ -60,5 +68,70 @@ describe('DraftsView', () => {
     $$('draft-row')[0].click()
     await flushPromises()
     expect(push).toHaveBeenCalledWith('/drafts/abc')
+  })
+
+  describe('delete', () => {
+    const empty = (id: string) => draft(id, { merchant: '', totalAmount: 0, items: [] })
+    const full = (id: string) => draft(id, { items: [{ itemId: 'a', description: 'x', quantity: 1, unitAmount: 1, amount: 1, categoryId: null, aiConfidence: 0 }] })
+
+    it('confirms before deleting a row, without navigating', async () => {
+      mountView([draft('abc')])
+      $$('delete-row')[0].click()
+      await flushPromises()
+      expect(push).not.toHaveBeenCalled()
+      expect($('confirm-delete-dialog')!.textContent).toContain('Shop abc')
+      expect(svc.delete).not.toHaveBeenCalled()
+      $('confirm-delete-confirm')!.click()
+      await flushPromises()
+      expect(svc.delete).toHaveBeenCalledWith('u1', 'abc')
+    })
+
+    it('cancel keeps the draft', async () => {
+      mountView([draft('abc')])
+      $$('delete-row')[0].click()
+      await flushPromises()
+      $('confirm-delete-cancel')!.click()
+      await flushPromises()
+      expect(svc.delete).not.toHaveBeenCalled()
+    })
+
+    it('shows the deleted notice on ?deleted=1', () => {
+      route.query = { deleted: '1' }
+      mountView([])
+      expect($('deleted-notice')!.textContent).toContain('Draft deleted.')
+    })
+
+    it('shows an error when deletion fails', async () => {
+      svc.delete.mockRejectedValueOnce(new Error('x'))
+      mountView([draft('abc')])
+      $$('delete-row')[0].click()
+      await flushPromises()
+      $('confirm-delete-confirm')!.click()
+      await flushPromises()
+      expect($('delete-error')!.textContent).toMatch(/could not delete/i)
+    })
+
+    it('deletes only empty drafts after confirmation', async () => {
+      mountView([empty('e1'), empty('e2'), empty('e3'), full('f1')])
+      $('delete-empty')!.click()
+      await flushPromises()
+      $('confirm-delete-confirm')!.click()
+      await flushPromises()
+      expect(svc.delete.mock.calls.map((c) => c[1]).sort()).toEqual(['e1', 'e2', 'e3'])
+    })
+
+    it('bulk cancel deletes nothing', async () => {
+      mountView([empty('e1')])
+      $('delete-empty')!.click()
+      await flushPromises()
+      $('confirm-delete-cancel')!.click()
+      await flushPromises()
+      expect(svc.delete).not.toHaveBeenCalled()
+    })
+
+    it('disables the bulk action when no draft is empty', () => {
+      mountView([full('f1')])
+      expect(($('delete-empty') as HTMLButtonElement).disabled).toBe(true)
+    })
   })
 })

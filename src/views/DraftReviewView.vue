@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import type { PaymentMethod } from '@shared/types'
@@ -8,7 +8,9 @@ import { useCategoriesStore } from '@/stores/categories'
 import {
   addItem, removeItem, setDate, setItemAmount, setItemCategory, setItemDescription, setPaymentMethod, validateDraft,
 } from '@/domain/draft'
+import { deleteDraftText } from '@/domain/draft'
 import { formatCents } from '@/domain/money'
+import ConfirmDeleteDialog from '@/components/ConfirmDeleteDialog.vue'
 import CreditCardSelector from '@/components/CreditCardSelector.vue'
 import DraftItemCard from '@/components/DraftItemCard.vue'
 import ReceiptImagePane from '@/components/ReceiptImagePane.vue'
@@ -20,6 +22,7 @@ const router = useRouter()
 const { mdAndUp } = useDisplay()
 const amountErrors = reactive<Record<string, boolean>>({})
 const dateError = reactive({ value: false })
+const confirmDelete = ref(false)
 
 watch(() => route.params.expenseId as string, (id) => store.open(id), { immediate: true })
 onBeforeUnmount(() => store.close())
@@ -34,6 +37,10 @@ const methods: { value: PaymentMethod; label: string }[] = [
 const onAmount = (id: string, text: string) => { amountErrors[id] = !store.edit((d) => setItemAmount(d, id, text)) }
 const onDate = (text: string) => { dateError.value = !store.edit((d) => setDate(d, text)) }
 const onApprove = async () => { if (await store.approve()) await router.push({ name: 'drafts', query: { approved: '1' } }) }
+const onDelete = async () => {
+  confirmDelete.value = false
+  if (store.draft && (await store.remove(store.draft.id))) await router.push({ name: 'drafts', query: { deleted: '1' } })
+}
 </script>
 
 <template>
@@ -44,7 +51,15 @@ const onApprove = async () => { if (await store.approve()) await router.push({ n
     </v-alert>
     <v-skeleton-loader v-else-if="!store.draft" type="article, list-item-two-line" />
     <template v-else>
-      <h1 class="text-h5 mb-4">Review draft</h1>
+      <div class="d-flex align-center mb-4">
+        <h1 class="text-h5">Review draft</h1>
+        <v-spacer />
+        <v-btn v-if="!mdAndUp" icon="mdi-delete" variant="text" aria-label="Delete draft" data-testid="delete-draft" @click="confirmDelete = true" />
+      </div>
+      <v-alert v-if="store.deleteError" type="error" class="mb-4" data-testid="delete-error">{{ store.deleteError }}</v-alert>
+      <ConfirmDeleteDialog
+        v-model="confirmDelete" title="Delete draft?" :text="deleteDraftText(store.draft)" :loading="store.deleting" @confirm="onDelete"
+      />
       <v-alert v-if="store.saveError" type="error" class="mb-4" data-testid="save-error">{{ store.saveError }}</v-alert>
       <v-row :data-testid="mdAndUp && store.draft.receiptImageUrl ? 'split-pane' : 'stacked'">
         <v-col v-if="store.draft.receiptImageUrl" cols="12" md="5">
@@ -100,6 +115,7 @@ const onApprove = async () => { if (await store.approve()) await router.push({ n
             color="primary" :disabled="issues.length > 0 || store.approving" :loading="store.approving"
             data-testid="approve" class="mt-2" @click="onApprove"
           >Approve</v-btn>
+          <v-btn v-if="mdAndUp" color="error" variant="text" class="mt-2 ml-2" data-testid="delete-draft" @click="confirmDelete = true">Delete</v-btn>
         </v-col>
       </v-row>
     </template>

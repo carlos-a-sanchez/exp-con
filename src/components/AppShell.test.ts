@@ -13,7 +13,7 @@ import AppShell from './AppShell.vue'
 const createManual = vi.fn(async (_u: string, _d: unknown) => 'm1')
 const fakeDrafts = () => ({
   subscribeDrafts: vi.fn(() => () => {}), subscribeDraft: vi.fn(() => () => {}), save: vi.fn(async () => {}),
-  createManual, getImageUrl: vi.fn(async () => ''),
+  createManual, delete: vi.fn(async () => {}), getImageUrl: vi.fn(async () => ''),
 })
 
 async function mountShell(width: number, path = '/dashboard') {

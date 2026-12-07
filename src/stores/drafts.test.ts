@@ -29,6 +29,7 @@ function fakeService() {
     subscribeDraft: vi.fn((_u: string, _i: string, d: typeof onOne, e: typeof onErr) => { onOne = d; onErr = e; return unsubOne }),
     save: vi.fn(async () => {}),
     createManual: vi.fn(async (_u: string, _d: ReturnType<typeof emptyManualDraft>) => 'new1'),
+    delete: vi.fn(async (_u: string, _i: string) => {}),
     getImageUrl: vi.fn(async (p: string) => `https://x/${p}`),
   } satisfies ExpenseDraftService
   return { svc, unsubList, unsubOne, list: (i: DraftItem[]) => onList(i), one: (i: DraftItem | null) => onOne(i), fail: (e: unknown) => onErr(e) }
@@ -272,6 +273,74 @@ describe('drafts store createManual', () => {
 
   it('never touches budgets or statements (service has no such methods)', async () => {
     await useDraftsStore().createManual()
-    expect(Object.keys(f.svc).sort()).toEqual(['createManual', 'getImageUrl', 'save', 'subscribeDraft', 'subscribeDrafts'])
+    expect(Object.keys(f.svc).sort()).toEqual(['createManual', 'delete', 'getImageUrl', 'save', 'subscribeDraft', 'subscribeDrafts'])
+  })
+
+  describe('delete', () => {
+    beforeEach(() => { vi.useFakeTimers() })
+    afterEach(() => { vi.useRealTimers() })
+    const emptyDraft = (id: string) => draft(id, { items: [], merchant: '', totalAmount: 0 })
+
+    it('removes a draft through the service', async () => {
+      const s = useDraftsStore()
+      expect(await s.remove('d1')).toBe(true)
+      expect(f.svc.delete).toHaveBeenCalledWith('u1', 'd1')
+    })
+
+    it('discards pending edits of the open draft without saving or flagging not found', async () => {
+      const s = useDraftsStore()
+      s.open('d1')
+      f.one(draft('d1'))
+      s.edit((d) => ({ ...d, merchant: 'Changed' }))
+      expect(await s.remove('d1')).toBe(true)
+      await vi.advanceTimersByTimeAsync(1000)
+      await s.close()
+      expect(f.svc.save).not.toHaveBeenCalled()
+      expect(f.unsubOne).toHaveBeenCalled()
+      expect(s.draft).toBeNull()
+      expect(s.notFound).toBe(false)
+    })
+
+    it('reports a failure, keeps listed drafts and reopens the open draft', async () => {
+      f.svc.delete.mockRejectedValueOnce(new Error('denied'))
+      const s = useDraftsStore()
+      s.start()
+      f.list([draft('d1')])
+      s.open('d1')
+      f.one(draft('d1'))
+      expect(await s.remove('d1')).toBe(false)
+      expect(s.deleteError).toMatch(/could not delete/i)
+      expect(s.items.map((i) => i.id)).toEqual(['d1'])
+      expect(f.svc.subscribeDraft).toHaveBeenCalledTimes(2)
+    })
+
+    it('clears the scan card only when it points at the deleted draft', async () => {
+      const s = useDraftsStore()
+      const r = useReceiptsStore()
+      r.result = { expenseId: 'other', merchant: 'x', totalAmount: 1 } as never
+      await s.remove('d1')
+      expect(r.result).not.toBeNull()
+      r.result = { expenseId: 'd1', merchant: 'x', totalAmount: 1 } as never
+      await s.remove('d1')
+      expect(r.result).toBeNull()
+    })
+
+    it('removeEmpty deletes only empty drafts', async () => {
+      const s = useDraftsStore()
+      s.start()
+      f.list([emptyDraft('e1'), emptyDraft('e2'), emptyDraft('e3'), draft('full')])
+      expect(await s.removeEmpty()).toBe(true)
+      expect(f.svc.delete.mock.calls.map((c) => c[1]).sort()).toEqual(['e1', 'e2', 'e3'])
+    })
+
+    it('removeEmpty reports a partial failure', async () => {
+      f.svc.delete.mockRejectedValueOnce(new Error('x'))
+      const s = useDraftsStore()
+      s.start()
+      f.list([emptyDraft('e1'), emptyDraft('e2')])
+      expect(await s.removeEmpty()).toBe(false)
+      expect(f.svc.delete).toHaveBeenCalledTimes(2)
+      expect(s.deleteError).toMatch(/could not delete/i)
+    })
   })
 })

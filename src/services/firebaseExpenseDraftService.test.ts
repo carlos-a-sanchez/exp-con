@@ -7,6 +7,7 @@ const m = vi.hoisted(() => ({
   query: vi.fn((...a: unknown[]) => ({ query: a })),
   onSnapshot: vi.fn(() => () => {}),
   updateDoc: vi.fn(async () => {}),
+  deleteDoc: vi.fn(async () => {}),
   addDoc: vi.fn(async () => ({ id: 'new1' })),
   serverTimestamp: vi.fn(() => 'TS'),
   getDownloadURL: vi.fn(async () => 'https://img'),
@@ -14,7 +15,7 @@ const m = vi.hoisted(() => ({
 }))
 vi.mock('firebase/firestore', () => ({
   collection: m.collection, doc: m.doc, where: m.where, query: m.query, onSnapshot: m.onSnapshot,
-  updateDoc: m.updateDoc, addDoc: m.addDoc, serverTimestamp: m.serverTimestamp,
+  updateDoc: m.updateDoc, deleteDoc: m.deleteDoc, addDoc: m.addDoc, serverTimestamp: m.serverTimestamp,
 }))
 vi.mock('firebase/storage', () => ({ getDownloadURL: m.getDownloadURL, ref: m.ref }))
 
@@ -57,5 +58,12 @@ describe('firebaseExpenseDraftService', () => {
   it('resolves image download URLs from the storage path', async () => {
     expect(await svc().getImageUrl('users/u1/receipts/r1')).toBe('https://img')
     expect(m.ref).toHaveBeenCalledWith({}, 'users/u1/receipts/r1')
+  })
+
+  it('deletes only the expense document', async () => {
+    await svc().delete('u1', 'd1')
+    expect(m.doc).toHaveBeenCalledWith({}, 'users/u1/expenses/d1')
+    expect(m.deleteDoc).toHaveBeenCalledTimes(1)
+    expect(m.deleteDoc).toHaveBeenCalledWith({ doc: 'users/u1/expenses/d1' })
   })
 })

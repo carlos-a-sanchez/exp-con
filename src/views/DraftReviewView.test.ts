@@ -32,6 +32,7 @@ const svc = {
   subscribeDraft: vi.fn(),
   save: vi.fn(async () => {}),
   createManual: vi.fn(async () => 'n1'),
+  delete: vi.fn(async (_u: string, _i: string) => {}),
   getImageUrl: vi.fn(async (p: string) => `https://img/${p}`),
 } satisfies ExpenseDraftService
 
@@ -273,5 +274,51 @@ describe('DraftReviewView manual draft', () => {
     }))
     await flushPromises()
     expect(($('approve') as HTMLButtonElement).disabled).toBe(true)
+  })
+})
+
+describe('DraftReviewView delete', () => {
+  beforeEach(() => { document.body.innerHTML = ''; push.mockClear() })
+
+  it.each([[true], [false]])('offers Delete with a confirmation naming the draft (md=%s)', async (md) => {
+    mountView(draft(), md)
+    await flushPromises()
+    $('delete-draft')!.click()
+    await flushPromises()
+    expect($('confirm-delete-dialog')!.textContent).toContain('Store')
+    expect($('confirm-delete-dialog')!.textContent).toContain('19.99')
+  })
+
+  it('cancel does not delete', async () => {
+    mountView()
+    await flushPromises()
+    $('delete-draft')!.click()
+    await flushPromises()
+    $('confirm-delete-cancel')!.click()
+    await flushPromises()
+    expect(svc.delete).not.toHaveBeenCalled()
+  })
+
+  it('confirm deletes and navigates to the drafts list with a notice', async () => {
+    mountView()
+    await flushPromises()
+    $('delete-draft')!.click()
+    await flushPromises()
+    $('confirm-delete-confirm')!.click()
+    await flushPromises()
+    expect(svc.delete).toHaveBeenCalledWith('u1', 'd1')
+    expect(push).toHaveBeenCalledWith({ name: 'drafts', query: { deleted: '1' } })
+  })
+
+  it('shows an error and stays when deletion fails', async () => {
+    mountView()
+    await flushPromises()
+    svc.delete.mockRejectedValueOnce(new Error('x'))
+    $('delete-draft')!.click()
+    await flushPromises()
+    $('confirm-delete-confirm')!.click()
+    await flushPromises()
+    expect(push).not.toHaveBeenCalled()
+    expect($('delete-error')!.textContent).toMatch(/could not delete/i)
   })
 })

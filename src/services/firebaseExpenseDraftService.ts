@@ -1,4 +1,4 @@
-import { addDoc, collection, doc, onSnapshot, query, serverTimestamp, updateDoc, where, type Firestore } from 'firebase/firestore'
+import { addDoc, collection, deleteDoc, doc, onSnapshot, query, serverTimestamp, updateDoc, where, type Firestore } from 'firebase/firestore'
 import { getDownloadURL, ref as storageRef, type FirebaseStorage } from 'firebase/storage'
 import type { Expense } from '@shared/types'
 import { userPath } from '@/services/paths'
@@ -21,6 +21,7 @@ export function createFirebaseExpenseDraftService(db: Firestore, storage: Fireba
       ),
     createManual: async (uid, draft) => (await addDoc(col(uid), { ...draft, createdAt: serverTimestamp(), updatedAt: serverTimestamp() })).id,
     save: (uid, id, patch) => updateDoc(doc(db, userPath(uid, 'expenses', id)), { ...patch, updatedAt: serverTimestamp() }),
+    delete: (uid, id) => deleteDoc(doc(db, userPath(uid, 'expenses', id))),
     getImageUrl: (path) => getDownloadURL(storageRef(storage, path)),
   }
 }

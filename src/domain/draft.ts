@@ -1,5 +1,5 @@
 import type { Expense, ExpenseItem, PaymentMethod } from '@shared/types'
-import { parseCents, sumCents } from '@/domain/money'
+import { formatCents, parseCents, sumCents } from '@/domain/money'
 
 export type Draft = Expense
 
@@ -64,3 +64,10 @@ export function validateDraft(d: Draft, activeCategoryIds: string[]): string[] {
 }
 
 export const canApprove = (d: Draft, activeCategoryIds: string[]): boolean => validateDraft(d, activeCategoryIds).length === 0
+
+export const isEmptyDraft = (d: Draft): boolean => d.items.length === 0 && !d.merchant.trim()
+
+export const selectEmptyDrafts = <T extends Draft>(drafts: T[]): T[] => drafts.filter(isEmptyDraft)
+
+export const deleteDraftText = (d: Pick<Draft, 'merchant' | 'totalAmount'>): string =>
+  `${d.merchant.trim() || '(No merchant)'} - ${formatCents(d.totalAmount)}. This cannot be undone.`

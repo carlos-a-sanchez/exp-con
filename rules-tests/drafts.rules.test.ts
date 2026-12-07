@@ -64,3 +64,23 @@ describe('draft edits do not affect balances', () => {
     })
   })
 })
+
+describe('draft deletion', () => {
+  it('leaves monthly budget and card statement documents untouched', async () => {
+    await seed()
+    const db = env.authenticatedContext('A').firestore()
+    await assertSucceeds(deleteDoc(doc(db, path)))
+    await env.withSecurityRulesDisabled(async (c) => {
+      expect((await getDoc(doc(c.firestore(), path))).exists()).toBe(false)
+      expect((await getDoc(doc(c.firestore(), budget))).data()).toEqual(budgetDoc)
+      expect((await getDoc(doc(c.firestore(), statement))).data()).toEqual(statementDoc)
+    })
+  })
+
+  it('denies the owner deleting an APPROVED expense', async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(doc(c.firestore(), 'users/A/expenses/ap1'), { ...draft, status: 'APPROVED', paymentMethod: 'CASH' })
+    })
+    await assertFails(deleteDoc(doc(env.authenticatedContext('A').firestore(), 'users/A/expenses/ap1')))
+  })
+})

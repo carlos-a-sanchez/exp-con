@@ -5,6 +5,8 @@ import { reactive } from 'vue'
 import ExpensesView from './ExpensesView.vue'
 import { useExpensesStore } from '@/stores/expenses'
 import { useCreditCardsStore } from '@/stores/creditCards'
+import { setExpenseDraftService } from '@/stores/drafts'
+import { useAuthStore } from '@/stores/auth'
 import type { ExpenseListItem } from '@/services/expenseListService'
 
 const push = vi.fn()
@@ -19,10 +21,17 @@ const exp = (id: string, over: Partial<ExpenseListItem> = {}): ExpenseListItem =
 const $ = (id: string) => document.body.querySelector(`[data-testid="${id}"]`) as HTMLElement | null
 const $$ = (id: string) => [...document.body.querySelectorAll(`[data-testid="${id}"]`)] as HTMLElement[]
 
+const svc = {
+  subscribeDrafts: vi.fn(() => () => {}), subscribeDraft: vi.fn(() => () => {}), save: vi.fn(async () => {}),
+  createManual: vi.fn(async () => 'n1'), delete: vi.fn(async (_u: string, _i: string) => {}), getImageUrl: vi.fn(async () => ''),
+}
+
 async function mountView(items: ExpenseListItem[], md = true) {
   display.mdAndUp = md
   const pinia = createPinia()
   setActivePinia(pinia)
+  setExpenseDraftService(svc as never)
+  useAuthStore().user = { uid: 'u1', email: null, displayName: null }
   useExpensesStore().items = items
   useCreditCardsStore().items = [{ id: 'k1', name: 'Visa', bank: 'BBVA', last4: '4242', closingDay: 1, dueDay: 2, creditLimit: 1, active: true, createdAt: null }]
   const w = mount({ template: '<v-app><ExpensesView /></v-app>', components: { ExpensesView } }, { global: { plugins: [pinia] }, attachTo: document.body })
@@ -97,5 +106,48 @@ describe('ExpensesView', () => {
     store.error = 'Could not load expenses. Please try again.'
     await flushPromises()
     expect($('expenses-error')).not.toBeNull()
+  })
+
+  describe.each([[true], [false]])('delete (md=%s)', (md) => {
+    beforeEach(() => svc.delete.mockClear())
+
+    it('offers Delete on DRAFT rows only', async () => {
+      const { store } = await mountView([exp('a'), exp('d', { status: 'DRAFT' })], md)
+      store.filters.status = 'ALL'
+      await flushPromises()
+      const rows = $$('expense-row')
+      expect(rows).toHaveLength(2)
+      expect(rows.map((r) => !!r.querySelector('[data-testid="delete-row"]'))).toEqual(rows.map((r) => r.textContent!.includes('Draft')))
+      expect($$('delete-row')).toHaveLength(1)
+    })
+
+    it('confirms and deletes a draft row without opening it', async () => {
+      const { store } = await mountView([exp('d', { status: 'DRAFT' })], md)
+      store.filters.status = 'DRAFT'
+      await flushPromises()
+      $$('delete-row')[0].click()
+      await flushPromises()
+      expect(push).not.toHaveBeenCalled()
+      expect($('confirm-delete-dialog')!.textContent).toContain('Shop d')
+      $('confirm-delete-confirm')!.click()
+      await flushPromises()
+      expect(svc.delete).toHaveBeenCalledWith('u1', 'd')
+    })
+
+    it('cancel keeps the draft', async () => {
+      const { store } = await mountView([exp('d', { status: 'DRAFT' })], md)
+      store.filters.status = 'DRAFT'
+      await flushPromises()
+      $$('delete-row')[0].click()
+      await flushPromises()
+      $('confirm-delete-cancel')!.click()
+      await flushPromises()
+      expect(svc.delete).not.toHaveBeenCalled()
+    })
+
+    it('never offers Delete for approved rows', async () => {
+      await mountView([exp('a')], md)
+      expect($$('delete-row')).toHaveLength(0)
+    })
   })
 })

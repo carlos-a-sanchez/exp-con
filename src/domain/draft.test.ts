@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Expense } from '@shared/types'
 import {
   addItem, canApprove, emptyManualDraft, recomputeTotal, removeItem, setDate, setItemAmount, setItemCategory,
-  setItemDescription, setPaymentMethod, validateDraft,
+  setItemDescription, setPaymentMethod, selectEmptyDrafts, deleteDraftText, validateDraft,
 } from './draft'
 
 const base = (): Expense => ({
@@ -125,5 +125,29 @@ describe('emptyManualDraft', () => {
     d = addItem(addItem(d, () => 'x'), () => 'y')
     d = setItemAmount(setItemAmount(d, 'x', '0.10')!, 'y', '0.20')!
     expect(d.totalAmount).toBe(30)
+  })
+})
+
+describe('selectEmptyDrafts', () => {
+  const d = (id: string, over: Partial<Expense> = {}) => ({ id, ...base(), ...over })
+  it('selects drafts with no items and a blank merchant', () => {
+    const all = [
+      d('e1', { items: [], merchant: '' }), d('e2', { items: [], merchant: '   ' }),
+      d('n1', { items: [], merchant: 'Shop' }), d('n2', { merchant: '' }), d('n3'),
+    ]
+    expect(selectEmptyDrafts(all).map((x) => x.id)).toEqual(['e1', 'e2'])
+  })
+  it('returns an empty list when none qualify', () => {
+    expect(selectEmptyDrafts([d('n3')])).toEqual([])
+  })
+})
+
+describe('deleteDraftText', () => {
+  it('names the merchant and the total', () => {
+    expect(deleteDraftText({ merchant: 'Walmart', totalAmount: 12550 })).toContain('Walmart')
+    expect(deleteDraftText({ merchant: 'Walmart', totalAmount: 12550 })).toContain('125.50')
+  })
+  it('falls back to (No merchant)', () => {
+    expect(deleteDraftText({ merchant: '  ', totalAmount: 0 })).toContain('(No merchant)')
   })
 })

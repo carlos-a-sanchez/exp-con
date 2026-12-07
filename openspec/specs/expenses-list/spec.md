@@ -112,8 +112,21 @@ The system SHALL use a list layout on xs and sm viewports and a data table layou
 - **WHEN** Expenses renders
 - **THEN** the data table layout is used
 
+### Requirement: Delete drafts from the list
+DRAFT rows on the Expenses screen SHALL offer a Delete action that follows the confirmation and deletion behavior of the `expense-draft-review` capability. APPROVED rows SHALL NOT offer Delete.
+
+#### Scenario: Delete a draft row
+- **GIVEN** the status filter shows a DRAFT row
+- **WHEN** the user chooses Delete on it and confirms
+- **THEN** the draft is removed from the list and the filtered total is recalculated
+
+#### Scenario: No delete on approved rows
+- **GIVEN** the list shows an APPROVED row
+- **WHEN** it renders
+- **THEN** it has no Delete action
+
 ### Requirement: Listing does not alter expenses
-The system SHALL treat the Expenses screen as read-only; DRAFT expenses SHALL NOT affect budgets or card statements, and viewing SHALL NOT write any document.
+The system SHALL treat browsing, filtering and opening rows on the Expenses screen as read-only; DRAFT expenses SHALL NOT affect budgets or card statements. The only write the screen performs is deleting a DRAFT after explicit confirmation.
 
 #### Scenario: No writes
 - **WHEN** the user browses, filters and opens rows

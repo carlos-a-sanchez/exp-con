@@ -1,7 +1,7 @@
 import { ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { useAuthStore } from '@/stores/auth'
-import { emptyManualDraft, type Draft } from '@/domain/draft'
+import { emptyManualDraft, selectEmptyDrafts, type Draft } from '@/domain/draft'
 import { useReceiptsStore } from '@/stores/receipts'
 import { useCategoriesStore } from '@/stores/categories'
 import type { DraftItem, DraftPatch, ExpenseDraftService } from '@/services/expenseDraftService'
@@ -36,6 +36,8 @@ export const useDraftsStore = defineStore('drafts', () => {
   const approveError = ref<string | null>(null)
   const creating = ref(false)
   const createError = ref<string | null>(null)
+  const deleting = ref(false)
+  const deleteError = ref<string | null>(null)
   let unsubList: (() => void) | null = null
   let unsubOne: (() => void) | null = null
   let timer: ReturnType<typeof setTimeout> | null = null
@@ -146,6 +148,7 @@ export const useDraftsStore = defineStore('drafts', () => {
     openId = null
     draft.value = null
     notFound.value = false
+    deleteError.value = null
   }
 
   async function approve(): Promise<boolean> {
@@ -196,5 +199,53 @@ export const useDraftsStore = defineStore('drafts', () => {
     }
   }
 
-  return { creating, createError, createManual, items, loading, error, draft, notFound, saveError, approving, approveError, approve, start, stop, init, open, edit, flush, close, imageUrl: (p: string) => svc().getImageUrl(p) }
+  const DELETE_MSG = 'Could not delete the draft. Please try again.'
+
+  async function remove(id: string): Promise<boolean> {
+    if (!auth.uid) return false
+    const uid = auth.uid
+    const wasOpen = openId === id
+    deleting.value = true
+    deleteError.value = null
+    try {
+      if (wasOpen) {
+        if (timer) clearTimeout(timer)
+        timer = null
+        await inflight
+        unsubOne?.()
+        unsubOne = null
+        openId = null
+        draft.value = null
+        notFound.value = false
+      }
+      await svc().delete(uid, id)
+      const receipts = useReceiptsStore()
+      if (receipts.result?.expenseId === id) receipts.reset()
+      return true
+    } catch (e) {
+      if (import.meta.env.DEV) console.error('[drafts]', e)
+      deleteError.value = DELETE_MSG
+      if (wasOpen) open(id)
+      return false
+    } finally {
+      deleting.value = false
+    }
+  }
+
+  async function removeEmpty(): Promise<boolean> {
+    if (!auth.uid) return false
+    const uid = auth.uid
+    deleting.value = true
+    deleteError.value = null
+    try {
+      const results = await Promise.allSettled(selectEmptyDrafts(items.value).map((d) => svc().delete(uid, d.id)))
+      const failed = results.some((r) => r.status === 'rejected')
+      if (failed) deleteError.value = DELETE_MSG
+      return !failed
+    } finally {
+      deleting.value = false
+    }
+  }
+
+  return { deleting, deleteError, remove, removeEmpty, creating, createError, createManual, items, loading, error, draft, notFound, saveError, approving, approveError, approve, start, stop, init, open, edit, flush, close, imageUrl: (p: string) => svc().getImageUrl(p) }
 })

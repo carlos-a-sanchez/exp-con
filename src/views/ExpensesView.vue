@@ -1,14 +1,20 @@
 <script setup lang="ts">
+import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import { useExpensesStore } from '@/stores/expenses'
 import { useCreditCardsStore } from '@/stores/creditCards'
+import { useDraftsStore } from '@/stores/drafts'
+import { deleteDraftText } from '@/domain/draft'
 import { formatCents } from '@/domain/money'
 import type { ExpenseListItem } from '@/services/expenseListService'
+import ConfirmDeleteDialog from '@/components/ConfirmDeleteDialog.vue'
 import ExpenseFilters from '@/components/ExpenseFilters.vue'
 
 const store = useExpensesStore()
 const cards = useCreditCardsStore()
+const drafts = useDraftsStore()
+const target = ref<ExpenseListItem | null>(null)
 const router = useRouter()
 const { mdAndUp } = useDisplay()
 
@@ -18,6 +24,7 @@ const headers = [
   { title: 'Status', key: 'status', sortable: false },
   { title: 'Source', key: 'source', sortable: false },
   { title: 'Total', key: 'totalAmount', align: 'end' as const, sortable: false },
+  { title: '', key: 'actions', align: 'end' as const, sortable: false },
 ]
 
 const merchant = (e: ExpenseListItem) => e.merchant.trim() || '(No merchant)'
@@ -25,11 +32,17 @@ const statusLabel = (e: ExpenseListItem) => (e.status === 'APPROVED' ? 'Approved
 const sourceLabel = (e: ExpenseListItem) => (e.source === 'AI' ? 'AI' : 'Manual')
 const cardName = (e: ExpenseListItem) => (e.paymentMethod === 'CREDIT_CARD' && e.creditCardId ? cards.resolve(e.creditCardId).name : '')
 const open = (e: ExpenseListItem) => router.push(e.status === 'DRAFT' ? `/drafts/${e.id}` : `/expenses/${e.id}`)
+const onDelete = async () => {
+  const e = target.value
+  target.value = null
+  if (e) await drafts.remove(e.id)
+}
 </script>
 
 <template>
   <v-container>
     <h1 class="text-h5 mb-4">Expenses</h1>
+    <v-alert v-if="drafts.deleteError" type="error" class="mb-4" data-testid="delete-error">{{ drafts.deleteError }}</v-alert>
     <v-alert v-if="store.error" type="error" class="mb-4" data-testid="expenses-error">{{ store.error }}</v-alert>
 
     <v-expansion-panels v-if="!mdAndUp" class="mb-4">
@@ -50,6 +63,9 @@ const open = (e: ExpenseListItem) => router.push(e.status === 'DRAFT' ? `/drafts
       <template #item.status="{ item }"><v-chip size="small" :color="item.status === 'APPROVED' ? 'success' : undefined">{{ statusLabel(item) }}</v-chip></template>
       <template #item.source="{ item }"><v-chip size="small">{{ sourceLabel(item) }}</v-chip></template>
       <template #item.totalAmount="{ item }">{{ formatCents(item.totalAmount) }}</template>
+      <template #item.actions="{ item }">
+        <v-btn v-if="item.status === 'DRAFT'" icon="mdi-delete" variant="text" size="small" aria-label="Delete draft" data-testid="delete-row" @click.stop="target = item" />
+      </template>
     </v-data-table>
     <v-list v-else lines="two" data-testid="expenses-list">
       <v-list-item
@@ -60,9 +76,15 @@ const open = (e: ExpenseListItem) => router.push(e.status === 'DRAFT' ? `/drafts
           <v-chip size="small" class="mr-1" :color="e.status === 'APPROVED' ? 'success' : undefined">{{ statusLabel(e) }}</v-chip>
           <v-chip size="small" class="mr-3">{{ sourceLabel(e) }}</v-chip>
           <span>{{ formatCents(e.totalAmount) }}</span>
+          <v-btn v-if="e.status === 'DRAFT'" icon="mdi-delete" variant="text" size="small" aria-label="Delete draft" data-testid="delete-row" @click.stop="target = e" />
         </template>
       </v-list-item>
     </v-list>
+
+    <ConfirmDeleteDialog
+      :model-value="!!target" title="Delete draft?" :text="target ? deleteDraftText(target) : ''" :loading="drafts.deleting"
+      @update:model-value="target = null" @confirm="onDelete"
+    />
 
     <div class="text-h6 text-end mt-4" data-testid="expenses-total">Total: {{ formatCents(store.total) }}</div>
   </v-container>

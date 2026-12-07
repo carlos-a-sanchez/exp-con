@@ -8,5 +8,6 @@ export interface ExpenseDraftService {
   subscribeDraft(uid: string, id: string, onData: (item: DraftItem | null) => void, onError: (e: unknown) => void): () => void
   createManual(uid: string, draft: Expense): Promise<string>
   save(uid: string, id: string, patch: DraftPatch): Promise<void>
+  delete(uid: string, id: string): Promise<void>
   getImageUrl(path: string): Promise<string>
 }
