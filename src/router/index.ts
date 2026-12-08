@@ -20,6 +20,7 @@ export function createAppRouter(history: RouterHistory = createWebHistory()) {
           { path: 'cards', name: 'cards', component: () => import('@/views/CardsView.vue') },
           { path: 'cards/:cardId/charges', name: 'card-charges', component: () => import('@/views/CardChargesView.vue') },
           { path: 'budgets', name: 'budgets', component: () => import('@/views/BudgetsView.vue') },
+          { path: 'budgets/:month', name: 'budget-detail', component: () => import('@/views/BudgetDetailView.vue') },
           { path: 'categories', name: 'categories', component: () => import('@/views/CategoriesView.vue') },
           { path: 'templates', name: 'templates', component: () => import('@/views/TemplatesView.vue') },
           { path: ':pathMatch(.*)*', name: 'not-found', redirect: { name: 'dashboard' } },

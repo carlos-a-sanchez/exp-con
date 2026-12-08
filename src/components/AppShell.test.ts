@@ -118,6 +118,16 @@ describe('AppShell', () => {
     expect(wrapper.find('[data-testid="nav-cards"]').classes()).toContain('v-btn--active')
   })
 
+  it('keeps Budgets active in the bottom nav on a budget detail route', async () => {
+    const { wrapper } = await mountShell(400, '/budgets/2026-12')
+    expect(wrapper.find('[data-testid="nav-budgets"]').classes()).toContain('v-btn--active')
+  })
+
+  it('keeps Budgets active in the drawer on a budget detail route', async () => {
+    const { wrapper } = await mountShell(1280, '/budgets/2026-12')
+    expect(wrapper.find('[data-testid="nav-budgets"]').classes()).toContain('v-list-item--active')
+  })
+
   it('Scan Ticket control routes to scan', async () => {
     const { wrapper, router } = await mountShell(400)
     await wrapper.find('[data-testid="scan-fab"]').trigger('click')

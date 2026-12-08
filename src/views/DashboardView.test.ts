@@ -28,6 +28,7 @@ const svc = {
   setAllocation: vi.fn(async () => {}),
   addCategory: vi.fn(async () => {}),
   removeCategory: vi.fn(async () => {}),
+  deleteMonth: vi.fn(async () => {}),
 } satisfies MonthlyBudgetService
 
 const $ = (id: string) => document.body.querySelector(`[data-testid="${id}"]`) as HTMLElement | null

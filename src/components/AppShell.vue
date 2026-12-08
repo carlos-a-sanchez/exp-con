@@ -12,6 +12,7 @@ const router = useRouter()
 const auth = useAuthStore()
 const drafts = useDraftsStore()
 
+const activeNav = computed(() => destinations.find((d) => route.path === d.to || route.path.startsWith(`${d.to}/`))?.to ?? route.path)
 const identity = computed(() => auth.user?.displayName || auth.user?.email || '')
 
 async function createManual() {
@@ -29,7 +30,7 @@ async function signOut() {
   <v-navigation-drawer v-if="mdAndUp" permanent data-testid="nav-drawer">
     <v-list nav>
       <v-list-item
-        v-for="d in destinations" :key="d.key" :to="d.to" :prepend-icon="d.icon"
+        v-for="d in destinations" :key="d.key" :to="d.to" :active="activeNav === d.to" :prepend-icon="d.icon"
         :title="d.label" :data-testid="`nav-${d.key}`"
       />
     </v-list>
@@ -65,14 +66,14 @@ async function signOut() {
     {{ drafts.createError }}
   </v-snackbar>
 
-  <v-bottom-navigation v-if="!mdAndUp" grow data-testid="bottom-nav" :model-value="route.path">
+  <v-bottom-navigation v-if="!mdAndUp" grow data-testid="bottom-nav" :model-value="activeNav">
     <template v-for="d in destinations" :key="d.key">
       <v-btn
         v-if="d.key === 'scan'" :to="d.to" :value="d.to" icon="mdi-camera-plus" color="primary"
         variant="flat" size="large" elevation="6" class="align-self-center" data-testid="scan-fab"
         :aria-label="d.label"
       />
-      <v-btn v-else :to="d.to" :value="d.to" :data-testid="`nav-${d.key}`">
+      <v-btn v-else :to="d.to" :value="d.to" :active="activeNav === d.to" :data-testid="`nav-${d.key}`">
         <v-icon>{{ d.icon }}</v-icon>
         <span>{{ d.label }}</span>
       </v-btn>

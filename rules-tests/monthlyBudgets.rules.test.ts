@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing'
-import { doc, getDoc, getDocs, collection, setDoc, type Firestore } from 'firebase/firestore'
+import { doc, getDoc, getDocs, collection, setDoc, deleteDoc, type Firestore } from 'firebase/firestore'
 import { createFirebaseMonthlyBudgetService } from '../src/services/firebaseMonthlyBudgetService'
-import { CategoryHasSpendingError, MonthExistsError, SourceMonthNotFoundError, type MonthSource } from '../src/services/monthlyBudgetService'
+import { CategoryHasSpendingError, MonthExistsError, MonthHasSpendingError, SourceMonthNotFoundError, type MonthSource } from '../src/services/monthlyBudgetService'
 
 let env: RulesTestEnvironment
 
@@ -38,7 +38,19 @@ describe('monthlyBudgets access', () => {
       await assertFails(setDoc(doc(db, 'users/A/monthlyBudgets/2026-12'), month))
       await assertFails(getDoc(doc(db, 'users/A/monthlyBudgets/2026-12/categories/c1')))
       await assertFails(setDoc(doc(db, 'users/A/monthlyBudgets/2026-12/categories/c1'), cat))
+      await assertFails(deleteDoc(doc(db, 'users/A/monthlyBudgets/2026-12/categories/c1')))
+      await assertFails(deleteDoc(doc(db, 'users/A/monthlyBudgets/2026-12')))
     })
+
+  it('lets the owner delete a month and its categories', async () => {
+    const db = env.authenticatedContext('A').firestore()
+    await env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(doc(c.firestore(), 'users/A/monthlyBudgets/2026-12'), month)
+      await setDoc(doc(c.firestore(), 'users/A/monthlyBudgets/2026-12/categories/c1'), cat)
+    })
+    await assertSucceeds(deleteDoc(doc(db, 'users/A/monthlyBudgets/2026-12/categories/c1')))
+    await assertSucceeds(deleteDoc(doc(db, 'users/A/monthlyBudgets/2026-12')))
+  })
 })
 
 describe('firebaseMonthlyBudgetService', () => {
@@ -161,5 +173,51 @@ describe('firebaseMonthlyBudgetService', () => {
     await svc.createMonth('u1', '2026-12', { kind: 'template', categories: rows })
     expect((await read(db, '2026-12')).month!.totalSpent).toBe(0)
     expect((await getDoc(doc(db, 'users/u1/expenses/e1'))).data()).toEqual({ status: 'DRAFT', totalAmount: 999 })
+  })
+  describe('deleteMonth', () => {
+    const exists = async (db: Firestore, m: string) => (await getDoc(doc(db, `users/u1/monthlyBudgets/${m}`))).exists()
+    const seedExpense = (status: string, monthKey: string) => env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(doc(c.firestore(), 'users/u1/expenses/e1'), { status, monthKey, totalAmount: 999 })
+    })
+
+    it('deletes the month and all its category documents', async () => {
+      const { db, svc } = setup()
+      await svc.createMonth('u1', '2026-12', { kind: 'template', categories: rows })
+      await svc.deleteMonth('u1', '2026-12')
+      expect(await exists(db, '2026-12')).toBe(false)
+      expect((await getDocs(collection(db, 'users/u1/monthlyBudgets/2026-12/categories'))).size).toBe(0)
+    })
+
+    it('rejects a month with spending and leaves it unchanged', async () => {
+      const { db, svc } = setup()
+      await svc.createMonth('u1', '2026-11', { kind: 'template', categories: rows })
+      await setDoc(doc(db, 'users/u1/monthlyBudgets/2026-11'), { month: '2026-11', totalAllocated: 1950050, totalSpent: 200000, statusFlag: 'GREEN' })
+      const before = await read(db, '2026-11')
+      await expect(svc.deleteMonth('u1', '2026-11')).rejects.toBeInstanceOf(MonthHasSpendingError)
+      expect(await read(db, '2026-11')).toEqual(before)
+    })
+
+    it('rejects a month referenced by an approved expense and leaves both unchanged', async () => {
+      const { db, svc } = setup()
+      await svc.createMonth('u1', '2026-10', { kind: 'template', categories: rows })
+      await seedExpense('APPROVED', '2026-10')
+      await expect(svc.deleteMonth('u1', '2026-10')).rejects.toBeInstanceOf(MonthHasSpendingError)
+      expect(await exists(db, '2026-10')).toBe(true)
+      expect((await getDoc(doc(db, 'users/u1/expenses/e1'))).exists()).toBe(true)
+    })
+
+    it('is not blocked by draft expenses and leaves them unchanged', async () => {
+      const { db, svc } = setup()
+      await svc.createMonth('u1', '2026-12', { kind: 'template', categories: rows })
+      await seedExpense('DRAFT', '2026-12')
+      await svc.deleteMonth('u1', '2026-12')
+      expect(await exists(db, '2026-12')).toBe(false)
+      expect((await getDoc(doc(db, 'users/u1/expenses/e1'))).data()).toEqual({ status: 'DRAFT', monthKey: '2026-12', totalAmount: 999 })
+    })
+
+    it('is a no-op for an unknown month without throwing', async () => {
+      const { svc } = setup()
+      await expect(svc.deleteMonth('u1', '2027-01')).resolves.toBeUndefined()
+    })
   })
 })

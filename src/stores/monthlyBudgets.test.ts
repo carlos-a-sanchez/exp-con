@@ -4,7 +4,7 @@ import { nextTick } from 'vue'
 import { setMonthlyBudgetService, useMonthlyBudgetsStore } from './monthlyBudgets'
 import { useAuthStore } from './auth'
 import {
-  CategoryHasSpendingError, MonthExistsError, SourceMonthNotFoundError,
+  CategoryHasSpendingError, MonthExistsError, MonthHasSpendingError, SourceMonthNotFoundError,
   type MonthlyBudgetItem, type MonthlyBudgetService,
 } from '@/services/monthlyBudgetService'
 
@@ -22,6 +22,7 @@ function fakeService() {
     setAllocation: vi.fn(async () => {}),
     addCategory: vi.fn(async () => {}),
     removeCategory: vi.fn(async () => {}),
+    deleteMonth: vi.fn(async () => {}),
   } satisfies MonthlyBudgetService
   return { svc, unsubMonths, unsubCats, emit: (i: MonthlyBudgetItem[]) => onMonths(i), fail: (e: unknown) => onMonthsError(e) }
 }
@@ -152,6 +153,22 @@ describe('monthly budgets store', () => {
       f.svc.removeCategory.mockRejectedValueOnce(new CategoryHasSpendingError())
       expect(await s.removeCategory('2026-12', 'c1')).toBe(false)
       expect(s.error).toMatch(/spending/i)
+    })
+  })
+  describe('remove', () => {
+    it('deletes the month through the service and clears the error', async () => {
+      const s = useMonthlyBudgetsStore()
+      s.error = 'old'
+      expect(await s.remove('2026-12')).toBe(true)
+      expect(f.svc.deleteMonth).toHaveBeenCalledWith('u1', '2026-12')
+      expect(s.error).toBeNull()
+    })
+
+    it('shows a message when the month cannot be deleted', async () => {
+      const s = useMonthlyBudgetsStore()
+      f.svc.deleteMonth.mockRejectedValueOnce(new MonthHasSpendingError())
+      expect(await s.remove('2026-11')).toBe(false)
+      expect(s.error).toMatch(/cannot be deleted/i)
     })
   })
 })

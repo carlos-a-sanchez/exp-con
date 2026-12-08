@@ -4,7 +4,7 @@ import type { MonthlyBudgetCategory } from '@shared/types'
 import { useAuthStore } from '@/stores/auth'
 import { isValidMonthKey, validateAllocation } from '@/domain/monthlyBudget'
 import {
-  CategoryAlreadyInMonthError, CategoryHasSpendingError, MonthExistsError, SourceMonthNotFoundError,
+  CategoryAlreadyInMonthError, CategoryHasSpendingError, MonthExistsError, MonthHasSpendingError, SourceMonthNotFoundError,
   type MonthlyBudgetItem, type MonthlyBudgetService, type MonthSource,
 } from '@/services/monthlyBudgetService'
 
@@ -20,6 +20,7 @@ const MESSAGES: [new (...a: never[]) => Error, string][] = [
   [SourceMonthNotFoundError, 'The source month to clone was not found.'],
   [CategoryAlreadyInMonthError, 'This category is already in the month.'],
   [CategoryHasSpendingError, 'A category with spending cannot be removed.'],
+  [MonthHasSpendingError, 'A month with spending cannot be deleted.'],
 ]
 
 export const useMonthlyBudgetsStore = defineStore('monthlyBudgets', () => {
@@ -116,5 +117,6 @@ export const useMonthlyBudgetsStore = defineStore('monthlyBudgets', () => {
     addCategory: (month: string, categoryId: string, text: string) =>
       withAmount(text, (uid, cents) => svc().addCategory(uid, month, categoryId, cents)),
     removeCategory: (month: string, categoryId: string) => run((uid) => svc().removeCategory(uid, month, categoryId)),
+    remove: (month: string) => run((uid) => svc().deleteMonth(uid, month)),
   }
 })

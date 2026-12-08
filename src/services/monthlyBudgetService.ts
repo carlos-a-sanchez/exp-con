@@ -10,6 +10,7 @@ export class MonthExistsError extends Error {}
 export class SourceMonthNotFoundError extends Error {}
 export class CategoryAlreadyInMonthError extends Error {}
 export class CategoryHasSpendingError extends Error {}
+export class MonthHasSpendingError extends Error {}
 
 export interface MonthlyBudgetService {
   subscribeMonths(uid: string, onData: (items: MonthlyBudgetItem[]) => void, onError: (e: unknown) => void): () => void
@@ -18,4 +19,5 @@ export interface MonthlyBudgetService {
   setAllocation(uid: string, month: string, categoryId: string, cents: number): Promise<void>
   addCategory(uid: string, month: string, categoryId: string, cents: number): Promise<void>
   removeCategory(uid: string, month: string, categoryId: string): Promise<void>
+  deleteMonth(uid: string, month: string): Promise<void>
 }

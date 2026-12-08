@@ -1,9 +1,9 @@
-import { collection, doc, getDoc, getDocs, onSnapshot, runTransaction, type Firestore } from 'firebase/firestore'
+import { collection, doc, getDoc, getDocs, limit, onSnapshot, query, runTransaction, where, type Firestore } from 'firebase/firestore'
 import type { MonthlyBudget, MonthlyBudgetCategory } from '@shared/types'
 import { userPath } from '@/services/paths'
-import { buildFromClone, buildFromTemplate, buildMonth, ragFlag, recomputeCategory } from '@/domain/monthlyBudget'
+import { buildFromClone, buildFromTemplate, buildMonth, canDeleteMonth, ragFlag, recomputeCategory } from '@/domain/monthlyBudget'
 import {
-  CategoryAlreadyInMonthError, CategoryHasSpendingError, MonthExistsError, SourceMonthNotFoundError,
+  CategoryAlreadyInMonthError, CategoryHasSpendingError, MonthExistsError, MonthHasSpendingError, SourceMonthNotFoundError,
   type MonthlyBudgetItem, type MonthlyBudgetService, type MonthSource,
 } from '@/services/monthlyBudgetService'
 
@@ -78,5 +78,19 @@ export function createFirebaseMonthlyBudgetService(db: Firestore): MonthlyBudget
         if (c.spentAmount > 0) throw new CategoryHasSpendingError()
         return null
       }),
+
+    async deleteMonth(uid, month) {
+      const approved = await getDocs(query(
+        collection(db, userPath(uid, 'expenses')), where('monthKey', '==', month), where('status', '==', 'APPROVED'), limit(1),
+      ))
+      const cats = await getDocs(catsCol(uid, month))
+      await runTransaction(db, async (tx) => {
+        const m = await tx.get(monthRef(uid, month))
+        if (!m.exists()) return
+        if (!canDeleteMonth(m.data() as MonthlyBudget, !approved.empty)) throw new MonthHasSpendingError()
+        cats.docs.forEach((d) => tx.delete(d.ref))
+        tx.delete(monthRef(uid, month))
+      })
+    },
   }
 }

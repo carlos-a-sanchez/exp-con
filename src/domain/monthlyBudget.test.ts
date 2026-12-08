@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  buildFromClone, buildFromTemplate, buildMonth, isValidMonthKey, ragFlag, recomputeCategory, validateAllocation,
+  buildFromClone, buildFromTemplate, buildMonth, canDeleteMonth, isValidMonthKey, ragFlag, recomputeCategory, validateAllocation,
 } from './monthlyBudget'
 import type { MonthlyBudgetCategory } from '@shared/types'
 
@@ -69,4 +69,20 @@ describe('validateAllocation', () => {
   it('parses decimal text to cents', () => expect(validateAllocation('5000.00')).toEqual({ cents: 500000 }))
   it.each(['', '-1', 'abc', '1.234', '100000000.00'])('rejects "%s"', (t) =>
     expect(validateAllocation(t)).toEqual({ error: expect.any(String) }))
+})
+
+describe('canDeleteMonth', () => {
+  const m = (totalSpent: number) => ({ month: '2026-12', totalAllocated: 1950050, totalSpent, statusFlag: 'GREEN' as const })
+
+  it('allows a month with no spending and no approved expenses', () => {
+    expect(canDeleteMonth(m(0), false)).toBe(true)
+  })
+
+  it('blocks a month with spending', () => {
+    expect(canDeleteMonth(m(200000), false)).toBe(false)
+  })
+
+  it('blocks a month referenced by approved expenses', () => {
+    expect(canDeleteMonth(m(0), true)).toBe(false)
+  })
 })

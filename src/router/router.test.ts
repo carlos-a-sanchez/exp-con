@@ -19,7 +19,7 @@ function setup(signedIn: boolean | 'pending') {
 describe('route guard', () => {
   beforeEach(() => setActivePinia(createPinia()))
 
-  it.each(['/dashboard', '/cards', '/budgets', '/scan', '/categories', '/templates', '/drafts', '/drafts/x', '/expenses', '/expenses/x', '/cards/k1/charges', '/nope/unknown'])(
+  it.each(['/dashboard', '/cards', '/budgets', '/budgets/2026-12', '/scan', '/categories', '/templates', '/drafts', '/drafts/x', '/expenses', '/expenses/x', '/cards/k1/charges', '/nope/unknown'])(
     'redirects signed-out user from %s to /login',
     async (path) => {
       const { router } = setup(false)
@@ -33,6 +33,13 @@ describe('route guard', () => {
     const { router } = setup(true)
     await router.push('/budgets')
     expect(router.currentRoute.value.path).toBe('/budgets')
+  })
+
+  it('lets signed-in user reach a budget detail', async () => {
+    const { router } = setup(true)
+    await router.push('/budgets/2026-12')
+    expect(router.currentRoute.value.name).toBe('budget-detail')
+    expect(router.currentRoute.value.params.month).toBe('2026-12')
   })
 
   it('lets signed-in user reach /categories', async () => {

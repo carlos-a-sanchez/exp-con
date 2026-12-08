@@ -34,3 +34,6 @@ export function validateAllocation(text: string): { cents: number } | { error: s
   const cents = parseCents(text)
   return cents === null ? { error: 'Enter a valid amount, e.g. 12.50.' } : { cents }
 }
+
+export const canDeleteMonth = (month: MonthlyBudget, hasApprovedExpenses: boolean): boolean =>
+  month.totalSpent <= 0 && !hasApprovedExpenses
