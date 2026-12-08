@@ -8,10 +8,9 @@ import { useCategoriesStore } from '@/stores/categories'
 import { formatCents } from '@/domain/money'
 import { validateAllocation } from '@/domain/monthlyBudget'
 import type { MonthSource } from '@/services/monthlyBudgetService'
-import type { RagFlag } from '@shared/types'
+import { FLAG_COLOR, burnPercent } from '@/domain/dashboard'
 
 type Mode = 'template' | 'clone' | 'blank'
-const FLAG_COLOR: Record<RagFlag, string> = { GREEN: 'success', YELLOW: 'warning', RED: 'error' }
 
 const store = useMonthlyBudgetsStore()
 const templates = useBudgetTemplatesStore()
@@ -27,7 +26,6 @@ const rowErrors = reactive<Record<string, string | null>>({})
 const add = reactive<{ categoryId: string | null; amount: string }>({ categoryId: null, amount: '' })
 
 const current = computed(() => store.items.find((m) => m.id === store.selected) ?? null)
-const percent = (spent: number, allocated: number) => (allocated > 0 ? Math.min(100, Math.floor((spent * 100) / allocated)) : spent > 0 ? 100 : 0)
 
 watch(() => store.sorted, (months) => {
   if (!months.some((m) => m.id === store.selected)) store.select(months[0]?.id ?? null)
@@ -121,7 +119,7 @@ async function addCategory() {
               :disabled="c.spentAmount > 0" :data-testid="`remove-${c.categoryId}`" @click="store.removeCategory(store.selected!, c.categoryId)"
             />
           </div>
-          <v-progress-linear :model-value="percent(c.spentAmount, c.allocatedAmount)" :color="FLAG_COLOR[c.flag]" height="8" rounded class="mb-2" />
+          <v-progress-linear :model-value="burnPercent(c.spentAmount, c.allocatedAmount)" :color="FLAG_COLOR[c.flag]" height="8" rounded class="mb-2" />
           <div class="d-flex flex-wrap ga-4 text-body-2 mb-2">
             <span>Allocated {{ formatCents(c.allocatedAmount) }}</span>
             <span>Spent {{ formatCents(c.spentAmount) }}</span>
