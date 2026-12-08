@@ -37,3 +37,19 @@ export function validateAllocation(text: string): { cents: number } | { error: s
 
 export const canDeleteMonth = (month: MonthlyBudget, hasApprovedExpenses: boolean): boolean =>
   month.totalSpent <= 0 && !hasApprovedExpenses
+
+const nameCollator = new Intl.Collator(undefined, { sensitivity: 'base' })
+
+export function sortBudgetCategories(
+  items: MonthlyBudgetCategory[],
+  nameOf: (categoryId: string) => string | undefined,
+): MonthlyBudgetCategory[] {
+  const byId = (a: MonthlyBudgetCategory, b: MonthlyBudgetCategory) => (a.categoryId < b.categoryId ? -1 : a.categoryId > b.categoryId ? 1 : 0)
+  return items
+    .map((c) => ({ c, name: nameOf(c.categoryId) }))
+    .sort((a, b) => {
+      if (a.name === undefined || b.name === undefined) return a.name === b.name ? byId(a.c, b.c) : a.name === undefined ? 1 : -1
+      return nameCollator.compare(a.name, b.name) || byId(a.c, b.c)
+    })
+    .map((x) => x.c)
+}

@@ -5,7 +5,7 @@ import CategorySelector from '@/components/CategorySelector.vue'
 import { useMonthlyBudgetsStore } from '@/stores/monthlyBudgets'
 import { useCategoriesStore } from '@/stores/categories'
 import { formatCents } from '@/domain/money'
-import { validateAllocation } from '@/domain/monthlyBudget'
+import { sortBudgetCategories, validateAllocation } from '@/domain/monthlyBudget'
 import { FLAG_COLOR, burnPercent } from '@/domain/dashboard'
 
 const route = useRoute()
@@ -18,6 +18,7 @@ const add = reactive<{ categoryId: string | null; amount: string }>({ categoryId
 
 const key = computed(() => String(route.params.month))
 const current = computed(() => store.items.find((m) => m.id === key.value) ?? null)
+const sortedCategories = computed(() => sortBudgetCategories(store.categories, (id) => categories.byId.get(id)?.name))
 const notFound = computed(() => !store.loading && !store.error && !current.value)
 
 watch([key, current], () => {
@@ -67,7 +68,7 @@ async function addCategory() {
         </v-card-text>
       </v-card>
 
-      <v-card v-for="c in store.categories" :key="c.categoryId" class="mb-2" :data-testid="`cat-${c.categoryId}`">
+      <v-card v-for="c in sortedCategories" :key="c.categoryId" class="mb-2" :data-testid="`cat-${c.categoryId}`">
         <v-card-text>
           <div class="d-flex align-center mb-2">
             <v-icon :icon="categories.resolve(c.categoryId).icon" :color="categories.resolve(c.categoryId).color" class="mr-2" />

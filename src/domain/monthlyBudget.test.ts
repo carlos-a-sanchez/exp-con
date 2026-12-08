@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  buildFromClone, buildFromTemplate, buildMonth, canDeleteMonth, isValidMonthKey, ragFlag, recomputeCategory, validateAllocation,
+  buildFromClone, buildFromTemplate, buildMonth, canDeleteMonth, isValidMonthKey, ragFlag, recomputeCategory, sortBudgetCategories, validateAllocation,
 } from './monthlyBudget'
 import type { MonthlyBudgetCategory } from '@shared/types'
 
@@ -84,5 +84,24 @@ describe('canDeleteMonth', () => {
 
   it('blocks a month referenced by approved expenses', () => {
     expect(canDeleteMonth(m(0), true)).toBe(false)
+  })
+})
+
+describe('sortBudgetCategories', () => {
+  const rows = (...ids: string[]) => ids.map((id) => cat(id, 100))
+  const order = (ids: string[], names: Record<string, string>) =>
+    sortBudgetCategories(rows(...ids), (id) => names[id]).map((c) => c.categoryId)
+
+  it('sorts by name ascending', () =>
+    expect(order(['t', 'g', 'd'], { t: 'Transport', g: 'Groceries', d: 'Dining' })).toEqual(['d', 'g', 't']))
+  it('ignores case', () => expect(order(['b', 'a'], { a: 'apple', b: 'Banana' })).toEqual(['a', 'b']))
+  it('ignores accents and breaks ties by id', () =>
+    expect(order(['f', 'z', 'e', 'a'], { f: 'Fruit', z: 'Eggs', e: 'Éclair', a: 'eclair' })).toEqual(['a', 'e', 'z', 'f']))
+  it('lists unresolved categories last, ordered by id', () =>
+    expect(order(['x', 'b', 'w', 'a'], { a: 'Zebra', b: 'Apple' })).toEqual(['b', 'a', 'w', 'x']))
+  it('does not mutate the input', () => {
+    const input = rows('b', 'a')
+    sortBudgetCategories(input, (id) => id)
+    expect(input.map((c) => c.categoryId)).toEqual(['b', 'a'])
   })
 })

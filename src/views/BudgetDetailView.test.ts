@@ -110,4 +110,37 @@ describe('BudgetDetailView', () => {
     await click('remove-food')
     expect(svc.removeCategory).toHaveBeenCalledWith('u1', '2026-12', 'food')
   })
+  describe('alphabetical order', () => {
+    const rowIds = () => [...document.body.querySelectorAll('[data-testid^="cat-"]')].map((e) => e.getAttribute('data-testid')!.slice(4))
+
+    it('lists rows sorted by resolved name', async () => {
+      await mountView('/budgets/2026-12', { months: [month('2026-12')], categories: [mc('rent', 1), mc('gym', 1), mc('food', 1), mc('fun', 1)] })
+      expect(rowIds()).toEqual(['fun', 'food', 'gym', 'rent'])
+    })
+
+    it('places an added category and a renamed category in alphabetical position', async () => {
+      const { store } = await mountView('/budgets/2026-12', { months: [month('2026-12')], categories: [mc('rent', 1), mc('food', 1)] })
+      expect(rowIds()).toEqual(['food', 'rent'])
+      store.categories = [...store.categories, mc('fun', 1)]
+      await flushPromises()
+      expect(rowIds()).toEqual(['fun', 'food', 'rent'])
+      const cats = useCategoriesStore()
+      cats.items = cats.items.map((c) => (c.id === 'rent' ? { ...c, name: 'Apartment' } : c))
+      await flushPromises()
+      expect(rowIds()).toEqual(['rent', 'fun', 'food'])
+    })
+
+    it('keeps the order when an allocation is edited and lists unresolved categories last', async () => {
+      await mountView('/budgets/2026-12', { months: [month('2026-12')], categories: [mc('ghost', 1), mc('rent', 1), mc('food', 1)] })
+      expect(rowIds()).toEqual(['food', 'rent', 'ghost'])
+      await type('alloc-food', '9999.00')
+      await click('save-food')
+      expect(rowIds()).toEqual(['food', 'rent', 'ghost'])
+    })
+
+    it('performs no writes just by rendering sorted', async () => {
+      await mountView('/budgets/2026-12', { months: [month('2026-12')], categories: [mc('rent', 1), mc('food', 1)] })
+      for (const f of [svc.setAllocation, svc.addCategory, svc.removeCategory, svc.createMonth, svc.deleteMonth]) expect(f).not.toHaveBeenCalled()
+    })
+  })
 })
