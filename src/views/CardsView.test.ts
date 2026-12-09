@@ -5,6 +5,8 @@ import { VDialog } from 'vuetify/components'
 import CardsView from './CardsView.vue'
 import { useCreditCardsStore, setCreditCardService } from '@/stores/creditCards'
 import { useAuthStore } from '@/stores/auth'
+import { setCardStatementsService } from '@/stores/cardStatements'
+import type { CardStatements, CardStatementsService } from '@/services/cardStatementsService'
 import type { CreditCardService } from '@/services/creditCardService'
 
 const card = (id: string, name: string, active = true) =>
@@ -16,6 +18,11 @@ const svc = {
   update: vi.fn(async () => {}),
   archive: vi.fn(async () => {}),
 } satisfies CreditCardService
+
+const stmtSvc = { subscribe: vi.fn((_u: string, _c: string[], _m: string, onData: (s: CardStatements) => void) => {
+  onData({ '1': { previousRevolvingBalance: 0, currentRevolvingCharges: 10000, totalInstallmentsDue: 50000, totalStatementBalance: 60000 } })
+  return () => {}
+}) } satisfies CardStatementsService
 
 const body = () => document.body
 const $ = (id: string) => body().querySelector(`[data-testid="${id}"]`) as HTMLElement | null
@@ -39,6 +46,7 @@ function mountView(items = [card('1', 'Visa'), card('2', 'Old', false)]) {
   setActivePinia(pinia)
   vi.clearAllMocks()
   setCreditCardService(svc)
+  setCardStatementsService(stmtSvc)
   useAuthStore().user = { uid: 'u1', email: null, displayName: null }
   useCreditCardsStore().items = items
   return mount({ template: '<v-app><CardsView /></v-app>', components: { CardsView } },
@@ -76,6 +84,23 @@ describe('CardsView', () => {
     btn.click()
     await flushPromises()
     expect(push).toHaveBeenCalledWith({ name: 'card-charges', params: { cardId: expect.any(String) } })
+  })
+
+  it('shows the statement balance for the selected month and updates on change', async () => {
+    mountView()
+    await flushPromises()
+    expect(stmtSvc.subscribe).toHaveBeenCalledWith('u1', ['1'], new Date().toISOString().slice(0, 7), expect.any(Function), expect.any(Function))
+    expect($('card-list')!.textContent).toContain('600.00')
+    expect($('card-list')!.textContent).toContain('500.00')
+    await type('statement-month', '2026-11')
+    expect(stmtSvc.subscribe).toHaveBeenLastCalledWith('u1', ['1'], '2026-11', expect.any(Function), expect.any(Function))
+  })
+
+  it('opens the installment plans for a card', async () => {
+    mountView()
+    ;(body().querySelector('[data-testid^="installments-"]') as HTMLElement).click()
+    await flushPromises()
+    expect(push).toHaveBeenCalledWith({ name: 'installment-plans', params: { cardId: expect.any(String) } })
   })
 
   it('creates a card from the dialog with cents and trimmed text', async () => {

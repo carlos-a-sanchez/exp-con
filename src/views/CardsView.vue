@@ -1,13 +1,21 @@
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import { useCreditCardsStore } from '@/stores/creditCards'
+import { useCardStatementsStore } from '@/stores/cardStatements'
+import { isValidMonthKey } from '@/domain/monthlyBudget'
 import { formatCents } from '@/domain/money'
 import type { CreditCardRawInput } from '@/domain/creditCard'
 
 const store = useCreditCardsStore()
+const statements = useCardStatementsStore()
+const month = ref(new Date().toISOString().slice(0, 7))
+const activeIds = computed(() => store.active.map((c) => c.id))
+watch([activeIds, month], ([ids, m]) => { if (isValidMonthKey(m)) statements.load(ids, m) }, { immediate: true })
+onBeforeUnmount(() => statements.stop())
 const router = useRouter()
+const openInstallments = (id: string) => router.push({ name: 'installment-plans', params: { cardId: id } })
 const openCharges = (id: string) => router.push({ name: 'card-charges', params: { cardId: id } })
 const { smAndDown } = useDisplay()
 const dialog = ref(false)
@@ -23,6 +31,8 @@ const headers = [
   { title: 'Closing day', key: 'closingDay' },
   { title: 'Due day', key: 'dueDay' },
   { title: 'Limit', key: 'creditLimit', align: 'end' as const },
+  { title: 'Installments', key: 'installments', sortable: false, align: 'end' as const },
+  { title: 'Balance', key: 'balance', sortable: false, align: 'end' as const },
   { title: '', key: 'actions', sortable: false, align: 'end' as const },
 ]
 
@@ -70,6 +80,8 @@ const limit = (cents: number) => formatCents(cents)
       <v-btn color="primary" prepend-icon="mdi-plus" data-testid="add-card" @click="openCreate">Add card</v-btn>
     </div>
 
+    <v-text-field v-model="month" type="month" label="Statement month" density="compact" hide-details class="mb-4" style="max-width: 220px" data-testid="statement-month" />
+    <v-alert v-if="statements.error" type="error" class="mb-4" data-testid="balance-error">{{ statements.error }}</v-alert>
     <v-alert v-if="store.error && !dialog" type="error" class="mb-4" data-testid="card-error">{{ store.error }}</v-alert>
 
     <v-skeleton-loader v-if="store.loading" type="list-item@3" />
@@ -77,9 +89,10 @@ const limit = (cents: number) => formatCents(cents)
       <v-list v-if="smAndDown" data-testid="card-list">
         <v-list-item
           v-for="c in store.active" :key="c.id" :title="c.name" prepend-icon="mdi-credit-card" :data-testid="`card-${c.id}`"
-          :subtitle="`${c.bank} •••• ${c.last4} · closes ${c.closingDay} · due ${c.dueDay} · ${limit(c.creditLimit)}`"
+          :subtitle="`${c.bank} •••• ${c.last4} · closes ${c.closingDay} · due ${c.dueDay} · ${limit(c.creditLimit)} · Installments ${limit(statements.installmentsOf(c.id))} · Balance ${limit(statements.balanceOf(c.id))}`"
         >
           <template #append>
+            <v-btn icon="mdi-calendar-clock" variant="text" :aria-label="`Installments ${c.name}`" :data-testid="`installments-${c.id}`" @click="openInstallments(c.id)" />
             <v-btn icon="mdi-receipt-text" variant="text" :aria-label="`Charges ${c.name}`" :data-testid="`charges-${c.id}`" @click="openCharges(c.id)" />
             <v-btn icon="mdi-pencil" variant="text" :aria-label="`Edit ${c.name}`" :data-testid="`edit-${c.id}`" @click="openEdit(c.id)" />
             <v-btn icon="mdi-delete" variant="text" :aria-label="`Delete ${c.name}`" :data-testid="`delete-${c.id}`" @click="deletingId = c.id" />
@@ -89,7 +102,10 @@ const limit = (cents: number) => formatCents(cents)
       <v-data-table v-else :headers="headers" :items="store.active" density="compact" hide-default-footer data-testid="card-list">
         <template #item.last4="{ item }">•••• {{ item.last4 }}</template>
         <template #item.creditLimit="{ item }">{{ limit(item.creditLimit) }}</template>
+        <template #item.installments="{ item }">{{ limit(statements.installmentsOf(item.id)) }}</template>
+        <template #item.balance="{ item }">{{ limit(statements.balanceOf(item.id)) }}</template>
         <template #item.actions="{ item }">
+          <v-btn icon="mdi-calendar-clock" variant="text" size="small" :aria-label="`Installments ${item.name}`" :data-testid="`installments-${item.id}`" @click="openInstallments(item.id)" />
           <v-btn icon="mdi-receipt-text" variant="text" size="small" :aria-label="`Charges ${item.name}`" :data-testid="`charges-${item.id}`" @click="openCharges(item.id)" />
           <v-btn icon="mdi-pencil" variant="text" size="small" :aria-label="`Edit ${item.name}`" :data-testid="`edit-${item.id}`" @click="openEdit(item.id)" />
           <v-btn icon="mdi-delete" variant="text" size="small" :aria-label="`Delete ${item.name}`" :data-testid="`delete-${item.id}`" @click="deletingId = item.id" />

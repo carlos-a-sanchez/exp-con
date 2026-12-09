@@ -18,6 +18,11 @@ import { callableFor, createFirebaseReceiptService } from './services/firebaseRe
 import { setExpenseApprovalService, setExpenseDraftService, useDraftsStore } from './stores/drafts'
 import { createFirebaseExpenseApprovalService } from './services/firebaseExpenseApprovalService'
 import { createFirebaseExpenseDraftService } from './services/firebaseExpenseDraftService'
+import { setInstallmentPlanService, setInstallmentProcessingService } from './stores/installmentPlans'
+import { createFirebaseInstallmentPlanService } from './services/firebaseInstallmentPlanService'
+import { createFirebaseInstallmentProcessingService } from './services/firebaseInstallmentProcessingService'
+import { setCardStatementsService } from './stores/cardStatements'
+import { createFirebaseCardStatementsService } from './services/firebaseCardStatementsService'
 import { setCardChargesService } from './stores/cardCharges'
 import { createFirebaseCardChargesService } from './services/firebaseCardChargesService'
 import { setExpenseListService, useExpensesStore } from './stores/expenses'
@@ -54,6 +59,10 @@ setExpenseListService(createFirebaseExpenseListService(db))
 useExpensesStore(pinia).init()
 
 setCardChargesService(createFirebaseCardChargesService(db))
+setCardStatementsService(createFirebaseCardStatementsService(db))
+
+setInstallmentPlanService(createFirebaseInstallmentPlanService(db))
+setInstallmentProcessingService(createFirebaseInstallmentProcessingService(db))
 
 app.use(createAppRouter())
 app.mount('#app')

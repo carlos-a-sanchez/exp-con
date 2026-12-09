@@ -75,7 +75,7 @@ export function createFirebaseMonthlyBudgetService(db: Firestore): MonthlyBudget
     removeCategory: (uid, month, categoryId) =>
       adjust(uid, month, categoryId, (c) => {
         if (!c) throw new Error('Category not in month')
-        if (c.spentAmount > 0) throw new CategoryHasSpendingError()
+        if (c.spentAmount > 0 || (c.installmentsAmount ?? 0) > 0) throw new CategoryHasSpendingError()
         return null
       }),
 

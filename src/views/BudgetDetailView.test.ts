@@ -71,6 +71,17 @@ describe('BudgetDetailView', () => {
     expect($('cat-food')!.textContent).toContain('1,000.00')
   })
 
+  it('shows installments per category and keeps legacy rows clean', async () => {
+    await mountView('/budgets/2026-12', {
+      months: [month('2026-12')],
+      categories: [{ ...mc('rent', 100000, 20000), installmentsAmount: 50000, remainingAmount: 30000 }, mc('food', 100000)],
+    })
+    expect($('installments-rent')!.textContent).toContain('500.00')
+    expect($('cat-rent')!.textContent).toContain('300.00')
+    expect($('installments-food')).toBeNull()
+    expect(($('remove-rent') as HTMLButtonElement).disabled).toBe(true)
+  })
+
   it('links back to the list', async () => {
     await mountView('/budgets/2026-12', { months: [month('2026-12')] })
     expect($('back-to-budgets')).not.toBeNull()

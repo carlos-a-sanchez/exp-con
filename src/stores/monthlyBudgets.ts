@@ -19,7 +19,7 @@ const MESSAGES: [new (...a: never[]) => Error, string][] = [
   [MonthExistsError, 'This month already exists.'],
   [SourceMonthNotFoundError, 'The source month to clone was not found.'],
   [CategoryAlreadyInMonthError, 'This category is already in the month.'],
-  [CategoryHasSpendingError, 'A category with spending cannot be removed.'],
+  [CategoryHasSpendingError, 'A category with spending or installments cannot be removed.'],
   [MonthHasSpendingError, 'A month with spending cannot be deleted.'],
 ]
 

@@ -76,3 +76,11 @@ describe('computeApproval errors', () => {
     expect(err).toMatchObject({ code: 'CATEGORY_MISSING', categoryId: 'B' })
   })
 })
+
+describe('computeApproval with installments', () => {
+  it('preserves installmentsAmount and accounts for it in remaining', () => {
+    const row = { ...cat('A', 100000, 0), installmentsAmount: 50000 }
+    const r = computeApproval(expense({ items: [item('1', 20000, 'A')], totalAmount: 20000 }), budget(), { A: row }, null)
+    expect(r.categories[0]).toMatchObject({ installmentsAmount: 50000, spentAmount: 20000, remainingAmount: 30000 })
+  })
+})

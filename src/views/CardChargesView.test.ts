@@ -8,6 +8,7 @@ import { useCategoriesStore } from '@/stores/categories'
 import { useCreditCardsStore } from '@/stores/creditCards'
 import type { CardCharge, CardChargesService } from '@/services/cardChargesService'
 import { setCardChargesService } from '@/stores/cardCharges'
+import { setInstallmentProcessingService } from '@/stores/installmentPlans'
 
 const display = reactive({ mdAndUp: true })
 vi.mock('vuetify', async (orig) => ({ ...(await orig<typeof import('vuetify')>()), useDisplay: () => display }))
@@ -20,6 +21,7 @@ const charge = (id: string, date: string, amounts: number[]): CardCharge => ({
   createdAt: null, approvedAt: null,
 })
 const svc = { subscribe: vi.fn() } satisfies CardChargesService
+const proc = { process: vi.fn(async () => {}) }
 const $ = (id: string) => document.body.querySelector(`[data-testid="${id}"]`) as HTMLElement | null
 const $$ = (id: string) => [...document.body.querySelectorAll(`[data-testid="${id}"]`)] as HTMLElement[]
 
@@ -30,6 +32,7 @@ function mountView(items: CardCharge[], md = true) {
   vi.clearAllMocks()
   svc.subscribe.mockImplementation((_u: string, _c: string, _m: string, cb: (i: CardCharge[]) => void) => { cb(items); return () => {} })
   setCardChargesService(svc)
+  setInstallmentProcessingService(proc)
   useAuthStore().user = { uid: 'u1', email: null, displayName: null }
   useCategoriesStore().items = [{ id: 'c1', name: 'Groceries', icon: 'mdi-cart', color: '#0a0', active: true, createdAt: null }]
   useCreditCardsStore().items = [{ id: 'k1', name: 'Visa', bank: 'BBVA', last4: '4242', closingDay: 1, dueDay: 2, creditLimit: 1, active: true, createdAt: null }]
@@ -63,9 +66,21 @@ describe('CardChargesView', () => {
     expect($$('charge-row').map((r) => r.textContent!.includes('Shop b'))).toEqual([true, false])
   })
 
+  it('links back to the cards list', async () => {
+    mountView([])
+    await flushPromises()
+    expect($('back-to-cards')).not.toBeNull()
+  })
+
   it('shows an empty state', async () => {
     mountView([])
     await flushPromises()
     expect($('charges-empty')).not.toBeNull()
+  })
+
+  it('processes installments for the viewed month', async () => {
+    mountView([])
+    await flushPromises()
+    expect(proc.process).toHaveBeenCalledWith('u1', 'k1', '2026-12')
   })
 })

@@ -33,6 +33,7 @@ export interface MonthlyBudgetCategory {
   allocatedAmount: number
   spentAmount: number
   remainingAmount: number
+  installmentsAmount?: number
   flag: RagFlag
 }
 
@@ -82,4 +83,16 @@ export interface MonthlyStatement {
   currentRevolvingCharges: number
   totalInstallmentsDue: number
   totalStatementBalance: number
+}
+
+export interface InstallmentPlan {
+  description: string
+  totalAmount: number
+  totalMonths: number
+  monthlyAmount: number
+  remainingMonths: number
+  linkedCategoryId: string
+  active: boolean
+  lastProcessedMonth: string | null
+  createdAt: { seconds: number; nanoseconds: number } | null
 }

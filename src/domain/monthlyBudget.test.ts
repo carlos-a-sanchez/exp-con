@@ -105,3 +105,22 @@ describe('sortBudgetCategories', () => {
     expect(input.map((c) => c.categoryId)).toEqual(['b', 'a'])
   })
 })
+
+describe('recomputeCategory with installments', () => {
+  const row = (spentAmount: number, installmentsAmount?: number, allocatedAmount = 100000): MonthlyBudgetCategory =>
+    recomputeCategory({ categoryId: 'c', allocatedAmount, spentAmount, installmentsAmount, remainingAmount: 0, flag: 'GREEN' })
+
+  it('installments reduce remaining but not spent', () => {
+    expect(row(20000, 50000)).toMatchObject({ spentAmount: 20000, remainingAmount: 30000 })
+  })
+  it('installments push the flag (80% is YELLOW)', () => expect(row(30000, 50000).flag).toBe('YELLOW'))
+  it('obligation beyond the allocation is RED', () => expect(row(0, 50000, 40000)).toMatchObject({ remainingAmount: -10000, flag: 'RED' }))
+  it('legacy rows without the field behave as zero', () => {
+    expect(row(20000)).toMatchObject({ remainingAmount: 80000, flag: 'GREEN' })
+    expect(row(20000)).not.toHaveProperty('installmentsAmount', 0)
+  })
+  it('allocation edit keeps installments', () => {
+    const r = recomputeCategory({ ...row(0, 50000), allocatedAmount: 60000 })
+    expect(r).toMatchObject({ installmentsAmount: 50000, remainingAmount: 10000 })
+  })
+})

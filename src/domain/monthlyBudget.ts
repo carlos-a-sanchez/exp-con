@@ -9,11 +9,10 @@ export function ragFlag(spent: number, allocated: number): RagFlag {
   return spent * 4 >= allocated * 3 ? 'YELLOW' : 'GREEN'
 }
 
-export const recomputeCategory = (c: MonthlyBudgetCategory): MonthlyBudgetCategory => ({
-  ...c,
-  remainingAmount: c.allocatedAmount - c.spentAmount,
-  flag: ragFlag(c.spentAmount, c.allocatedAmount),
-})
+export const recomputeCategory = (c: MonthlyBudgetCategory): MonthlyBudgetCategory => {
+  const committed = c.spentAmount + (c.installmentsAmount ?? 0)
+  return { ...c, remainingAmount: c.allocatedAmount - committed, flag: ragFlag(committed, c.allocatedAmount) }
+}
 
 const fresh = (categoryId: string, allocatedAmount: number): MonthlyBudgetCategory =>
   recomputeCategory({ categoryId, allocatedAmount, spentAmount: 0, remainingAmount: 0, flag: 'GREEN' })

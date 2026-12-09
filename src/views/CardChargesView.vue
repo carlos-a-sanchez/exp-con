@@ -5,11 +5,13 @@ import { useDisplay } from 'vuetify'
 import { useCardChargesStore } from '@/stores/cardCharges'
 import { useCategoriesStore } from '@/stores/categories'
 import { useCreditCardsStore } from '@/stores/creditCards'
+import { useInstallmentPlansStore } from '@/stores/installmentPlans'
 import { formatCents } from '@/domain/money'
 
 const store = useCardChargesStore()
 const categories = useCategoriesStore()
 const cards = useCreditCardsStore()
+const plans = useInstallmentPlansStore()
 const route = useRoute()
 const { mdAndUp } = useDisplay()
 
@@ -17,7 +19,7 @@ const cardId = computed(() => route.params.cardId as string)
 const month = computed(() => (route.query.month as string | undefined) ?? new Date().toISOString().slice(0, 7))
 const card = computed(() => cards.resolve(cardId.value))
 
-watch([cardId, month], ([c, m]) => store.load(c, m), { immediate: true })
+watch([cardId, month], ([c, m]) => { store.load(c, m); plans.process(c, m) }, { immediate: true })
 onBeforeUnmount(() => store.stop())
 
 const headers = [
@@ -32,11 +34,13 @@ const catName = (id: string | null) => (id ? categories.resolve(id).name : '—'
 <template>
   <v-container>
     <div class="d-flex align-center mb-4">
+      <v-btn to="/cards" icon="mdi-arrow-left" variant="text" aria-label="Back to cards" data-testid="back-to-cards" />
       <h1 class="text-h5">{{ card.name }} charges · {{ month }}</h1>
       <v-spacer />
       <span class="text-h6" data-testid="month-total">Total: {{ formatCents(store.total) }}</span>
     </div>
     <v-alert v-if="store.error" type="error" class="mb-4" data-testid="charges-error">{{ store.error }}</v-alert>
+    <v-alert v-if="plans.processError" type="error" class="mb-4" data-testid="process-error">{{ plans.processError }}</v-alert>
     <v-skeleton-loader v-if="store.loading" type="list-item-two-line@3" />
     <div v-else-if="!store.items.length" class="text-medium-emphasis" data-testid="charges-empty">No charges this month.</div>
     <v-data-table

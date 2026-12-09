@@ -78,13 +78,14 @@ async function addCategory() {
             <v-chip :color="FLAG_COLOR[c.flag]" size="small">{{ c.flag }}</v-chip>
             <v-btn
               icon="mdi-delete" variant="text" :aria-label="`Remove ${categories.resolve(c.categoryId).name}`"
-              :disabled="c.spentAmount > 0" :data-testid="`remove-${c.categoryId}`" @click="store.removeCategory(key, c.categoryId)"
+              :disabled="c.spentAmount > 0 || (c.installmentsAmount ?? 0) > 0" :data-testid="`remove-${c.categoryId}`" @click="store.removeCategory(key, c.categoryId)"
             />
           </div>
-          <v-progress-linear :model-value="burnPercent(c.spentAmount, c.allocatedAmount)" :color="FLAG_COLOR[c.flag]" height="8" rounded class="mb-2" />
+          <v-progress-linear :model-value="burnPercent(c.spentAmount + (c.installmentsAmount ?? 0), c.allocatedAmount)" :color="FLAG_COLOR[c.flag]" height="8" rounded class="mb-2" />
           <div class="d-flex flex-wrap ga-4 text-body-2 mb-2">
             <span>Allocated {{ formatCents(c.allocatedAmount) }}</span>
             <span>Spent {{ formatCents(c.spentAmount) }}</span>
+            <span v-if="c.installmentsAmount" :data-testid="`installments-${c.categoryId}`">Installments {{ formatCents(c.installmentsAmount) }}</span>
             <span>Remaining {{ formatCents(c.remainingAmount) }}</span>
           </div>
           <div class="d-flex align-start ga-2">
