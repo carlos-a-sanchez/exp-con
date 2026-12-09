@@ -6,7 +6,7 @@ import { useMonthlyBudgetsStore } from '@/stores/monthlyBudgets'
 import { useCategoriesStore } from '@/stores/categories'
 import { formatCents } from '@/domain/money'
 import { sortBudgetCategories, validateAllocation } from '@/domain/monthlyBudget'
-import { FLAG_COLOR, burnPercent } from '@/domain/dashboard'
+import { FLAG_COLOR, burnPercent, percentSpent } from '@/domain/dashboard'
 
 const route = useRoute()
 const store = useMonthlyBudgetsStore()
@@ -63,7 +63,7 @@ async function addCategory() {
       <v-card class="mb-4" data-testid="month-total">
         <v-card-text class="d-flex align-center flex-wrap ga-4">
           <div>Allocated: <strong>{{ formatCents(current.totalAllocated) }}</strong></div>
-          <div>Spent: <strong>{{ formatCents(current.totalSpent) }}</strong></div>
+          <div>Spent: <strong>{{ formatCents(current.totalSpent) }}</strong> (<span data-testid="percent-month">{{ percentSpent(current.totalSpent, current.totalAllocated) }}%</span>)</div>
           <v-chip :color="FLAG_COLOR[current.statusFlag]" size="small">{{ current.statusFlag }}</v-chip>
         </v-card-text>
       </v-card>
@@ -84,7 +84,7 @@ async function addCategory() {
           <v-progress-linear :model-value="burnPercent(c.spentAmount + (c.installmentsAmount ?? 0), c.allocatedAmount)" :color="FLAG_COLOR[c.flag]" height="8" rounded class="mb-2" />
           <div class="d-flex flex-wrap ga-4 text-body-2 mb-2">
             <span>Allocated {{ formatCents(c.allocatedAmount) }}</span>
-            <span>Spent {{ formatCents(c.spentAmount) }}</span>
+            <span>Spent {{ formatCents(c.spentAmount) }} (<span :data-testid="`percent-${c.categoryId}`">{{ percentSpent(c.spentAmount, c.allocatedAmount) }}%</span>)</span>
             <span v-if="c.installmentsAmount" :data-testid="`installments-${c.categoryId}`">Installments {{ formatCents(c.installmentsAmount) }}</span>
             <span>Remaining {{ formatCents(c.remainingAmount) }}</span>
           </div>

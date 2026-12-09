@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeName, validateCategoryName } from './category'
+import { isInstallmentCategory, normalizeName, validateCategoryName } from './category'
 
 const cat = (id: string, name: string, active = true) => ({ id, name, active })
 
@@ -26,5 +26,16 @@ describe('validateCategoryName', () => {
   })
   it('allows reusing the name of an inactive category', () => {
     expect(validateCategoryName('old', existing)).toBeNull()
+  })
+})
+
+describe('isInstallmentCategory', () => {
+  it('is true only when flagged', () => {
+    expect(isInstallmentCategory({ isInstallment: true })).toBe(true)
+    expect(isInstallmentCategory({ isInstallment: false })).toBe(false)
+  })
+  it('treats a legacy category without the flag as regular', () => {
+    expect(isInstallmentCategory({})).toBe(false)
+    expect(isInstallmentCategory(undefined)).toBe(false)
   })
 })

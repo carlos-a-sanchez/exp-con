@@ -73,6 +73,21 @@ describe('InstallmentPlansView', () => {
     for (const t of ['Laptop', 'Electronics', '500.00', '12', '6,000.00']) expect(text).toContain(t)
   })
 
+  it('offers only installment categories in the plan form and hints when there are none', async () => {
+    const w = await mountView([])
+    useCategoriesStore().items = [
+      { id: 'elec', name: 'Electronics', icon: 'mdi-tag', color: '#000', active: true, isInstallment: true, createdAt: null },
+      { id: 'food', name: 'Food', icon: 'mdi-tag', color: '#000', active: true, createdAt: null },
+    ]
+    $('add-plan')!.click()
+    await flushPromises()
+    expect(w.findComponent(CategorySelector).props('installmentOnly')).toBe(true)
+    expect($('plan-no-installment-category')).toBeNull()
+    useCategoriesStore().items = [{ id: 'food', name: 'Food', icon: 'mdi-tag', color: '#000', active: true, createdAt: null }]
+    await flushPromises()
+    expect($('plan-no-installment-category')!.textContent).toMatch(/Categories/)
+  })
+
   it('flags an inactive linked category', async () => {
     await mountView([plan()], { catActive: false })
     expect($('inactive-p1')).not.toBeNull()

@@ -10,7 +10,7 @@ let service: InstallmentPlanService | null = null
 let processing: InstallmentProcessingService | null = null
 export const setInstallmentPlanService = (s: InstallmentPlanService) => { service = s }
 export const setInstallmentProcessingService = (s: InstallmentProcessingService) => { processing = s }
-const svc = (): InstallmentPlanService => {
+export const getInstallmentPlanService = (): InstallmentPlanService => {
   if (!service) throw new Error('InstallmentPlanService not configured')
   return service
 }
@@ -48,7 +48,7 @@ export const useInstallmentPlansStore = defineStore('installmentPlans', () => {
     if (!auth.uid) return
     cardId = id
     loading.value = true
-    unsubscribe = svc().subscribe(
+    unsubscribe = getInstallmentPlanService().subscribe(
       auth.uid, id,
       (data) => { raw.value = data; loading.value = false },
       (e) => {
@@ -98,7 +98,7 @@ export const useInstallmentPlansStore = defineStore('installmentPlans', () => {
     validate: (input: InstallmentPlanRawInput) => !!check(input),
     async create(input: InstallmentPlanRawInput) {
       const v = check(input)
-      return v ? run((uid, c) => svc().create(uid, c, buildPlan(v))) : false
+      return v ? run((uid, c) => getInstallmentPlanService().create(uid, c, buildPlan(v))) : false
     },
     async update(id: string, input: InstallmentPlanRawInput) {
       const v = check(input)
@@ -107,8 +107,8 @@ export const useInstallmentPlansStore = defineStore('installmentPlans', () => {
       const patch: InstallmentPlanPatch = existing?.lastProcessedMonth
         ? { description: v.description, linkedCategoryId: v.linkedCategoryId }
         : buildPlan(v)
-      return run((uid, c) => svc().update(uid, c, id, patch))
+      return run((uid, c) => getInstallmentPlanService().update(uid, c, id, patch))
     },
-    archive: (id: string) => run((uid, c) => svc().archive(uid, c, id)),
+    archive: (id: string) => run((uid, c) => getInstallmentPlanService().archive(uid, c, id)),
   }
 })

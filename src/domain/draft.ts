@@ -49,7 +49,7 @@ export const emptyManualDraft = (today: string): Draft => ({
 export const setPaymentMethod = (d: Draft, paymentMethod: PaymentMethod | null): Draft =>
   ({ ...d, paymentMethod, creditCardId: paymentMethod === 'CREDIT_CARD' ? d.creditCardId : null })
 
-export function validateDraft(d: Draft, activeCategoryIds: string[]): string[] {
+export function validateDraft(d: Draft, activeCategoryIds: string[], installmentCategoryIds: string[] = []): string[] {
   const active = new Set(activeCategoryIds)
   const issues: string[] = []
   if (!d.merchant.trim()) issues.push('Merchant is required')
@@ -58,12 +58,14 @@ export function validateDraft(d: Draft, activeCategoryIds: string[]): string[] {
   if (d.items.some((i) => !i.description.trim())) issues.push('Every item needs a description')
   if (d.items.some((i) => i.amount <= 0)) issues.push('Every item needs an amount greater than 0')
   if (d.items.some((i) => !i.categoryId || !active.has(i.categoryId))) issues.push('Every item needs a category')
+  if (d.items.some((i) => i.categoryId && installmentCategoryIds.includes(i.categoryId))) issues.push('Installment categories only accept installment payments; choose another category')
   if (!d.paymentMethod) issues.push('Choose a payment method')
   else if (d.paymentMethod === 'CREDIT_CARD' && !d.creditCardId) issues.push('Choose a credit card')
   return issues
 }
 
-export const canApprove = (d: Draft, activeCategoryIds: string[]): boolean => validateDraft(d, activeCategoryIds).length === 0
+export const canApprove = (d: Draft, activeCategoryIds: string[], installmentCategoryIds: string[] = []): boolean =>
+  validateDraft(d, activeCategoryIds, installmentCategoryIds).length === 0
 
 export const isEmptyDraft = (d: Draft): boolean => d.items.length === 0 && !d.merchant.trim()
 

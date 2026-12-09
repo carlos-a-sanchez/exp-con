@@ -96,6 +96,14 @@ describe('approval readiness', () => {
   it('archived category counts as uncategorized', () => {
     expect(canApprove(valid(), ['other'])).toBe(false)
   })
+  it('item in an installment category blocks approval', () => {
+    const issues = validateDraft(valid(), ids, [ids[0]!])
+    expect(issues.join(' ')).toMatch(/installment/i)
+    expect(canApprove(valid(), ids, [ids[0]!])).toBe(false)
+  })
+  it('installment categories not used by items do not block', () => {
+    expect(canApprove(valid(), ids, ['unused'])).toBe(true)
+  })
   it('zero amount', () => {
     expect(canApprove(setItemAmount(valid(), 'a', '0')!, ids)).toBe(false)
   })

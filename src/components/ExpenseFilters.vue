@@ -9,7 +9,7 @@ const payments = [
   { title: 'Debit card', value: 'DEBIT_CARD' },
   { title: 'Credit card', value: 'CREDIT_CARD' },
 ]
-const sources = [{ title: 'AI', value: 'AI' }, { title: 'Manual', value: 'MANUAL' }]
+const sources = [{ title: 'AI', value: 'AI' }, { title: 'Manual', value: 'MANUAL' }, { title: 'Installment', value: 'INSTALLMENT' }]
 </script>
 
 <template>

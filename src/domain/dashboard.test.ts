@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { availability, burnPercent, defaultMonth, summarize } from './dashboard'
+import { availability, burnPercent, percentSpent, defaultMonth, summarize } from './dashboard'
 
 describe('burnPercent', () => {
   it.each([[7550, 10000, 75], [15000, 10000, 100], [0, 10000, 0], [500, 0, 100], [0, 0, 0]])(
@@ -30,4 +30,9 @@ describe('defaultMonth', () => {
   it('picks the current month when present', () => expect(defaultMonth(['2026-10', '2026-12', '2026-11'], now)).toBe('2026-12'))
   it('falls back to the latest', () => expect(defaultMonth(['2026-10', '2026-11'], now)).toBe('2026-11'))
   it('returns null when empty', () => expect(defaultMonth([], now)).toBeNull())
+})
+
+describe('percentSpent', () => {
+  it.each([[0, 10000, 0], [937_50, 4000_00, 23], [10000, 10000, 100], [15000, 10000, 150], [1, 0, 100], [0, 0, 0]])(
+    'spent %i of %i is %i%%', (spent, allocated, pct) => expect(percentSpent(spent, allocated)).toBe(pct))
 })

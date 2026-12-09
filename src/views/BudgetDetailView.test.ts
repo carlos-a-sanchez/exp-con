@@ -71,6 +71,16 @@ describe('BudgetDetailView', () => {
     expect($('cat-food')!.textContent).toContain('1,000.00')
   })
 
+  it('shows the percentage spent per category and for the month', async () => {
+    await mountView('/budgets/2026-12', {
+      months: [{ ...month('2026-12', 400000), totalSpent: 93750 }],
+      categories: [{ ...mc('rent', 400000, 93750), installmentsAmount: 93750 }, mc('food', 100000)],
+    })
+    expect($('percent-rent')!.textContent).toContain('23%')
+    expect($('percent-food')!.textContent).toContain('0%')
+    expect($('percent-month')!.textContent).toContain('23%')
+  })
+
   it('shows installments per category and keeps legacy rows clean', async () => {
     await mountView('/budgets/2026-12', {
       months: [month('2026-12')],

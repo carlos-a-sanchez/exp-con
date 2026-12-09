@@ -28,6 +28,7 @@ const paymentLabels = { CASH: 'Cash', DEBIT_CARD: 'Debit card', CREDIT_CARD: 'Cr
     <template v-else>
       <RouterLink to="/expenses" class="d-inline-block mb-2">Back to Expenses</RouterLink>
       <h1 class="text-h5">{{ expense.merchant.trim() || '(No merchant)' }}</h1>
+      <v-chip v-if="expense.source === 'INSTALLMENT'" size="small" class="mb-2" data-testid="installment-label">Installment payment</v-chip>
       <div class="text-medium-emphasis mb-4">
         {{ expense.date }} · {{ expense.paymentMethod ? paymentLabels[expense.paymentMethod] : '—' }}
         <template v-if="expense.paymentMethod === 'CREDIT_CARD' && expense.creditCardId"> · {{ cards.resolve(expense.creditCardId).name }}</template>

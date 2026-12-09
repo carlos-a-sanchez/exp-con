@@ -9,6 +9,9 @@ export const FLAG_LABEL: Record<RagFlag, string> = { GREEN: 'On track', YELLOW: 
 export const burnPercent = (spent: number, allocated: number): number =>
   allocated > 0 ? Math.min(100, Math.floor((spent * 100) / allocated)) : spent > 0 ? 100 : 0
 
+export const percentSpent = (spent: number, allocated: number): number =>
+  allocated > 0 ? Math.floor((spent * 100) / allocated) : spent > 0 ? 100 : 0
+
 export const availability = (allocated: number, spent: number): Availability =>
   spent > allocated ? { label: 'Overspent', cents: spent - allocated } : { label: 'Available', cents: allocated - spent }
 

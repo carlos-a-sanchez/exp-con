@@ -84,3 +84,15 @@ describe('computeApproval with installments', () => {
     expect(r.categories[0]).toMatchObject({ installmentsAmount: 50000, spentAmount: 20000, remainingAmount: 30000 })
   })
 })
+
+describe('computeApproval installment categories', () => {
+  const flags = { B: true }
+  it('rejects a regular expense using an installment category without changes', () => {
+    const err = (() => { try { computeApproval(expense(), budget(), rows(), null, flags) } catch (e) { return e as ApprovalError } return null })()
+    expect(err).toMatchObject({ code: 'INSTALLMENT_CATEGORY', categoryId: 'B' })
+  })
+  it('approves when no used category is flagged', () => {
+    expect(() => computeApproval(expense(), budget(), rows(), null, { C: true })).not.toThrow()
+    expect(() => computeApproval(expense(), budget(), rows(), null, {})).not.toThrow()
+  })
+})

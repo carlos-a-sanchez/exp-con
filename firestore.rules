@@ -10,10 +10,18 @@ service cloud.firestore {
         || (data.paymentMethod in ['CASH', 'DEBIT_CARD', 'CREDIT_CARD'] && data.items is list && data.items.size() > 0);
     }
 
+    function validInstallment(data) {
+      return data.get('source', null) != 'INSTALLMENT'
+        || (data.status == 'APPROVED'
+          && data.paymentMethod in ['CASH', 'DEBIT_CARD']
+          && data.get('installmentPlanId', null) is string
+          && data.get('creditCardId', null) == null);
+    }
+
     match /users/{userId}/expenses/{expenseId} {
       allow read: if isOwner(userId);
-      allow create: if isOwner(userId) && validApproved(request.resource.data);
-      allow update: if isOwner(userId) && resource.data.status != 'APPROVED' && validApproved(request.resource.data);
+      allow create: if isOwner(userId) && validApproved(request.resource.data) && validInstallment(request.resource.data);
+      allow update: if isOwner(userId) && resource.data.status != 'APPROVED' && validApproved(request.resource.data) && validInstallment(request.resource.data);
       allow delete: if isOwner(userId) && resource.data.status != 'APPROVED';
     }
 

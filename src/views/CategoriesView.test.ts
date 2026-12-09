@@ -7,8 +7,8 @@ import { useCategoriesStore, setCategoryService } from '@/stores/categories'
 import { useAuthStore } from '@/stores/auth'
 import type { CategoryService } from '@/services/categoryService'
 
-const item = (id: string, name: string, active = true) =>
-  ({ id, name, icon: 'mdi-tag', color: '#2196F3', active, createdAt: null })
+const item = (id: string, name: string, active = true, isInstallment?: boolean) =>
+  ({ id, name, icon: 'mdi-tag', color: '#2196F3', active, createdAt: null, ...(isInstallment === undefined ? {} : { isInstallment }) })
 
 const svc = {
   subscribe: vi.fn(() => () => {}),
@@ -132,6 +132,41 @@ describe('CategoriesView', () => {
     await flushPromises()
     expect($('color-name')?.textContent).toBe('Teal')
     expect($('color-picker')?.textContent).not.toContain('Teal')
+  })
+
+  it('creates a category with isInstallment off by default', async () => {
+    mountView([])
+    $('add-category')!.click()
+    await flushPromises()
+    await type('category-name', 'Rent')
+    $('save-category')!.click()
+    await flushPromises()
+    expect(svc.create).toHaveBeenCalledWith('u1', expect.objectContaining({ isInstallment: false }))
+  })
+
+  it('persists the Installment category switch and shows a chip', async () => {
+    mountView([])
+    $('add-category')!.click()
+    await flushPromises()
+    await type('category-name', 'Installments')
+    ;(body().querySelector('[data-testid="category-installment"] input') as HTMLInputElement).click()
+    await flushPromises()
+    $('save-category')!.click()
+    await flushPromises()
+    expect(svc.create).toHaveBeenCalledWith('u1', expect.objectContaining({ name: 'Installments', isInstallment: true }))
+  })
+
+  it('shows an Installment chip only on flagged categories and unflags on edit', async () => {
+    mountView([item('1', 'Food'), item('2', 'Cards', true, true)])
+    expect($('installment-chip-2')).toBeTruthy()
+    expect($('installment-chip-1')).toBeNull()
+    $('edit-2')!.click()
+    await flushPromises()
+    ;(body().querySelector('[data-testid="category-installment"] input') as HTMLInputElement).click()
+    await flushPromises()
+    $('save-category')!.click()
+    await flushPromises()
+    expect(svc.update).toHaveBeenCalledWith('u1', '2', expect.objectContaining({ isInstallment: false }))
   })
 
   it('shows a store error', async () => {

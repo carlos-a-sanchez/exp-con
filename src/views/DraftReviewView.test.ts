@@ -145,6 +145,22 @@ describe('DraftReviewView payment and approval', () => {
     expect($('approval-issues')!.textContent).toContain('category')
   })
 
+  it('Approve is disabled with a message when an item uses an installment category', async () => {
+    mountView(complete())
+    useCategoriesStore().items = [{ id: 'c1', name: 'Cards', icon: 'mdi-cart', color: '#0a0', active: true, isInstallment: true, createdAt: null }]
+    await flushPromises()
+    expect(($('approve') as HTMLButtonElement).disabled).toBe(true)
+    expect($('approval-issues')!.textContent).toMatch(/installment/i)
+  })
+
+  it('shows a back arrow that returns to the drafts list', async () => {
+    mountView(complete())
+    await flushPromises()
+    expect($('back')!.getAttribute('aria-label')).toBe('Back')
+    $('back')!.click()
+    expect(push).toHaveBeenCalledWith({ name: 'drafts' })
+  })
+
   it('Approve is enabled for a complete draft', async () => {
     mountView(complete())
     await flushPromises()

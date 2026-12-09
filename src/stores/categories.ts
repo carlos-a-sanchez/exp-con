@@ -11,7 +11,7 @@ const svc = (): CategoryService => {
   return service
 }
 
-export const UNKNOWN_CATEGORY = { name: 'Unknown category', icon: 'mdi-help-circle', color: '#9E9E9E', active: false }
+export const UNKNOWN_CATEGORY = { name: 'Unknown category', icon: 'mdi-help-circle', color: '#9E9E9E', active: false, isInstallment: false }
 
 export const useCategoriesStore = defineStore('categories', () => {
   const auth = useAuthStore()

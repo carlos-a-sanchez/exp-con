@@ -1,15 +1,18 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
 import BudgetSummaryBanner from '@/components/BudgetSummaryBanner.vue'
+import CreditCardBalances from '@/components/CreditCardBalances.vue'
 import CategoryBudgetCard from '@/components/CategoryBudgetCard.vue'
 import { useMonthlyBudgetsStore } from '@/stores/monthlyBudgets'
 import { useCategoriesStore } from '@/stores/categories'
+import { sortBudgetCategories } from '@/domain/monthlyBudget'
 import { defaultMonth } from '@/domain/dashboard'
 
 const store = useMonthlyBudgetsStore()
 const categories = useCategoriesStore()
 
 const current = computed(() => store.items.find((m) => m.id === store.selected) ?? null)
+const sortedCategories = computed(() => sortBudgetCategories(store.categories, (id) => categories.byId.get(id)?.name))
 const error = computed(() => store.error ?? categories.error)
 
 watch(() => store.sorted, (months) => {
@@ -40,9 +43,11 @@ watch(() => store.sorted, (months) => {
 
     <template v-else-if="current && !error">
       <BudgetSummaryBanner :month="current" />
+      <CreditCardBalances :month="current.id" class="mb-4" />
+      <h2 class="text-h6 mb-2">Budget categories</h2>
       <p v-if="!store.categories.length" class="text-medium-emphasis" data-testid="empty-categories">This month has no categories yet.</p>
       <v-row v-else data-testid="dashboard-grid">
-        <v-col v-for="c in store.categories" :key="c.categoryId" cols="12" md="6" lg="4">
+        <v-col v-for="c in sortedCategories" :key="c.categoryId" cols="12" md="6" lg="4">
           <CategoryBudgetCard :row="c" :category="categories.resolve(c.categoryId)" />
         </v-col>
       </v-row>

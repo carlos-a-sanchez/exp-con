@@ -27,7 +27,7 @@ const confirmDelete = ref(false)
 watch(() => route.params.expenseId as string, (id) => store.open(id), { immediate: true })
 onBeforeUnmount(() => store.close())
 
-const issues = computed(() => (store.draft ? validateDraft(store.draft, categories.active.map((c) => c.id)) : []))
+const issues = computed(() => (store.draft ? validateDraft(store.draft, categories.active.map((c) => c.id), categories.items.filter((c) => c.isInstallment).map((c) => c.id)) : []))
 const methods: { value: PaymentMethod; label: string }[] = [
   { value: 'CASH', label: 'Cash' },
   { value: 'DEBIT_CARD', label: 'Debit Card' },
@@ -36,6 +36,7 @@ const methods: { value: PaymentMethod; label: string }[] = [
 
 const onAmount = (id: string, text: string) => { amountErrors[id] = !store.edit((d) => setItemAmount(d, id, text)) }
 const onDate = (text: string) => { dateError.value = !store.edit((d) => setDate(d, text)) }
+const onBack = () => (window.history.state?.back ? router.back() : router.push({ name: 'drafts' }))
 const onApprove = async () => { if (await store.approve()) await router.push({ name: 'drafts', query: { approved: '1' } }) }
 const onDelete = async () => {
   confirmDelete.value = false
@@ -52,6 +53,7 @@ const onDelete = async () => {
     <v-skeleton-loader v-else-if="!store.draft" type="article, list-item-two-line" />
     <template v-else>
       <div class="d-flex align-center mb-4">
+        <v-btn icon="mdi-arrow-left" variant="text" aria-label="Back" class="mr-1" data-testid="back" @click="onBack" />
         <h1 class="text-h5">Review draft</h1>
         <v-spacer />
         <v-btn v-if="!mdAndUp" icon="mdi-delete" variant="text" aria-label="Delete draft" data-testid="delete-draft" @click="confirmDelete = true" />

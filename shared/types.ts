@@ -6,6 +6,7 @@ export interface Category {
   icon: string
   color: string
   active: boolean
+  isInstallment?: boolean
   createdAt: { seconds: number; nanoseconds: number } | null
 }
 
@@ -49,7 +50,7 @@ export interface CreditCard {
 }
 
 export type ExpenseStatus = 'DRAFT' | 'APPROVED'
-export type ExpenseSource = 'AI' | 'MANUAL'
+export type ExpenseSource = 'AI' | 'MANUAL' | 'INSTALLMENT'
 export type PaymentMethod = 'CASH' | 'DEBIT_CARD' | 'CREDIT_CARD'
 
 export interface ExpenseItem {
@@ -71,6 +72,7 @@ export interface Expense {
   receiptImageUrl: string | null
   paymentMethod: PaymentMethod | null
   creditCardId: string | null
+  installmentPlanId?: string
   totalAmount: number
   items: ExpenseItem[]
   createdAt: { seconds: number; nanoseconds: number } | null

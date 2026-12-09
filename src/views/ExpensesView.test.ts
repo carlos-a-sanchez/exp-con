@@ -7,12 +7,14 @@ import { useExpensesStore } from '@/stores/expenses'
 import { useCreditCardsStore } from '@/stores/creditCards'
 import { setExpenseDraftService } from '@/stores/drafts'
 import { useAuthStore } from '@/stores/auth'
+import { setInstallmentPlanService } from '@/stores/installmentPlans'
+import { setInstallmentPaymentService } from '@/stores/installmentPayments'
 import type { ExpenseListItem } from '@/services/expenseListService'
 
 const push = vi.fn()
 const display = reactive({ mdAndUp: true })
 vi.mock('vuetify', async (orig) => ({ ...(await orig<typeof import('vuetify')>()), useDisplay: () => display }))
-vi.mock('vue-router', () => ({ useRouter: () => ({ push }) }))
+vi.mock('vue-router', () => ({ useRouter: () => ({ push, back: vi.fn() }) }))
 
 const exp = (id: string, over: Partial<ExpenseListItem> = {}): ExpenseListItem => ({
   id, status: 'APPROVED', source: 'AI', merchant: `Shop ${id}`, date: '2026-12-01', monthKey: '2026-12', receiptImageUrl: null,
@@ -31,6 +33,8 @@ async function mountView(items: ExpenseListItem[], md = true) {
   const pinia = createPinia()
   setActivePinia(pinia)
   setExpenseDraftService(svc as never)
+  setInstallmentPlanService({ subscribe: vi.fn(() => () => {}), create: vi.fn(), update: vi.fn(), archive: vi.fn() } as never)
+  setInstallmentPaymentService({ pay: vi.fn(async () => 'e1') })
   useAuthStore().user = { uid: 'u1', email: null, displayName: null }
   useExpensesStore().items = items
   useCreditCardsStore().items = [{ id: 'k1', name: 'Visa', bank: 'BBVA', last4: '4242', closingDay: 1, dueDay: 2, creditLimit: 1, active: true, createdAt: null }]
@@ -78,6 +82,41 @@ describe('ExpensesView', () => {
     expect(t).toContain('Manual')
     expect(t).toContain('Visa')
     expect(t).toContain('Approved')
+  })
+
+  it('shows a back arrow that returns to the dashboard when there is no history', async () => {
+    await mountView([exp('a')])
+    expect($('back')!.getAttribute('aria-label')).toBe('Back')
+    $('back')!.click()
+    expect(push).toHaveBeenCalledWith({ name: 'dashboard' })
+  })
+
+  it('shows a Pay installment button that opens the payment dialog', async () => {
+    await mountView([exp('a')])
+    const btn = $('pay-installment')
+    expect(btn).toBeTruthy()
+    expect(btn!.textContent).toContain('Pay installment')
+    expect($('pay-submit')).toBeNull()
+    btn!.click()
+    await flushPromises()
+    expect($('pay-submit')).toBeTruthy()
+  })
+
+  it.each([[true], [false]])('shows an Installment chip and no actions on installment rows (md=%s)', async (md) => {
+    await mountView([exp('i', { source: 'INSTALLMENT', merchant: 'Laptop', totalAmount: 50000, installmentPlanId: 'p1' })], md)
+    const row = $$('expense-row')[0]
+    expect(row.textContent).toContain('Installment')
+    expect(row.textContent).toContain('Approved')
+    expect(row.querySelector('[data-testid="delete-row"]')).toBeNull()
+  })
+
+  it('offers Installment in the source filter and filters by it', async () => {
+    const { store } = await mountView([exp('a', { totalAmount: 1010 }), exp('i', { source: 'INSTALLMENT', totalAmount: 50000 })])
+    expect($('expenses-total')!.textContent).toContain('510.10')
+    store.filters.source = 'INSTALLMENT'
+    await flushPromises()
+    expect($$('expense-row')).toHaveLength(1)
+    expect($('expenses-total')!.textContent).toContain('500.00')
   })
 
   it('shows an empty state when nothing matches', async () => {

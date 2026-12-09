@@ -6,6 +6,7 @@ import DashboardView from './DashboardView.vue'
 import { setMonthlyBudgetService, useMonthlyBudgetsStore } from '@/stores/monthlyBudgets'
 import { useCategoriesStore } from '@/stores/categories'
 import { useAuthStore } from '@/stores/auth'
+import { useCreditCardsStore } from '@/stores/creditCards'
 import type { MonthlyBudgetItem, MonthlyBudgetService } from '@/services/monthlyBudgetService'
 import type { MonthlyBudgetCategory } from '@shared/types'
 
@@ -81,6 +82,22 @@ describe('DashboardView', () => {
     await mountView({ loading: true })
     expect(document.body.querySelector('.v-skeleton-loader')).not.toBeNull()
     expect($('empty-state')).toBeNull()
+  })
+
+  it('lists category cards alphabetically by name, unresolved ones last', async () => {
+    await mountView({ months: [month('2026-12')], categories: [mc('rent', 100), mc('zzz', 100), mc('food', 100), mc('gym', 100)] })
+    const ids = [...document.body.querySelectorAll('[data-testid^="card-"][data-testid$="rent"], [data-testid^="card-food"], [data-testid^="card-gym"], [data-testid^="card-zzz"]')]
+    expect(ids.map((e) => e.getAttribute('data-testid'))).toEqual(['card-food', 'card-gym', 'card-rent', 'card-zzz'])
+  })
+
+  it('shows the credit cards section below the summary, with an empty state without cards', async () => {
+    await mountView({ months: [month('2026-12')], categories: [mc('food', 100)] })
+    expect($('card-balances-toggle')).toBeTruthy()
+    expect($('balances-empty')).toBeNull()
+    ;($('card-balances-toggle') as HTMLElement).click()
+    await flushPromises()
+    expect($('balances-empty')).toBeTruthy()
+    expect($('dashboard-grid')).toBeTruthy()
   })
 
   it('shows an empty-category message with a zero summary', async () => {

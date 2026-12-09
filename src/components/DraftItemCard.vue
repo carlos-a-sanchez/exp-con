@@ -33,7 +33,7 @@ const amountText = ref(formatCents(props.item.amount, false))
           />
         </v-col>
         <v-col cols="12">
-          <CategorySelector :model-value="item.categoryId" @update:model-value="$emit('category', $event)" />
+          <CategorySelector regular-only :model-value="item.categoryId" @update:model-value="$emit('category', $event)" />
         </v-col>
       </v-row>
     </v-card-text>

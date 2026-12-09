@@ -2,7 +2,7 @@ import type { Expense, MonthlyBudget, MonthlyBudgetCategory, MonthlyStatement } 
 import { ragFlag, recomputeCategory } from '@/domain/monthlyBudget'
 import { sumCents } from '@/domain/money'
 
-export type ApprovalErrorCode = 'NOT_READY' | 'ALREADY_APPROVED' | 'BUDGET_MISSING' | 'CATEGORY_MISSING' | 'CARD_MISSING'
+export type ApprovalErrorCode = 'NOT_READY' | 'ALREADY_APPROVED' | 'BUDGET_MISSING' | 'CATEGORY_MISSING' | 'CARD_MISSING' | 'INSTALLMENT_CATEGORY' | 'PLAN_INACTIVE' | 'CATEGORY_NOT_INSTALLMENT'
 
 export class ApprovalError extends Error {
   constructor(readonly code: ApprovalErrorCode, message: string, readonly categoryId?: string) {
@@ -28,9 +28,12 @@ export function computeApproval(
   budget: MonthlyBudget | null,
   rows: Record<string, MonthlyBudgetCategory | undefined>,
   statement: MonthlyStatement | null,
+  installmentCategories: Record<string, boolean | undefined> = {},
 ): ApprovalResult {
   if (expense.status !== 'DRAFT') throw new ApprovalError('ALREADY_APPROVED', 'This expense is already approved.')
   if (!isReady(expense)) throw new ApprovalError('NOT_READY', 'Complete the draft before approving it.')
+  const blocked = expense.items.find((i) => installmentCategories[i.categoryId!])
+  if (blocked) throw new ApprovalError('INSTALLMENT_CATEGORY', `Category ${blocked.categoryId} only accepts installment payments.`, blocked.categoryId!)
   if (!budget) throw new ApprovalError('BUDGET_MISSING', `No budget exists for ${expense.monthKey}; create it first.`)
 
   const byCategory = new Map<string, number[]>()

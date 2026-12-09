@@ -42,6 +42,14 @@ describe('ExpenseDetailView', () => {
     for (const s of ['Corner Shop', '2026-12-01', '17.59', 'Credit card', 'Visa', 'Milk', 'Bread', 'Groceries', '10.10', '7.49']) expect(t).toContain(s)
   })
 
+  it('shows an installment payment read-only with its plan description', async () => {
+    await mountView([{ ...exp, source: 'INSTALLMENT', merchant: 'Laptop', paymentMethod: 'DEBIT_CARD', creditCardId: null, installmentPlanId: 'p1', totalAmount: 50000,
+      items: [{ itemId: 'installment', description: 'Laptop', quantity: 1, unitAmount: 50000, amount: 50000, categoryId: 'c1', aiConfidence: 1 }] }])
+    const t = document.body.textContent!
+    for (const s of ['Laptop', 'Installment payment', 'Debit card', '500.00']) expect(t).toContain(s)
+    expect(document.body.querySelectorAll('button, [role="button"]')).toHaveLength(0)
+  })
+
   it('offers no edit, approve or delete actions', async () => {
     await mountView([exp])
     expect(document.body.querySelectorAll('input, textarea')).toHaveLength(0)

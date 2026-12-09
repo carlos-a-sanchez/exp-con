@@ -131,7 +131,10 @@ function confirmDelete() {
           <v-text-field v-model="form.description" label="Description" autofocus :error-messages="store.fieldErrors.description" data-testid="plan-description" />
           <v-text-field v-model="form.totalAmount" label="Total amount" inputmode="decimal" prefix="$" :disabled="locked" :error-messages="store.fieldErrors.totalAmount" data-testid="plan-total" />
           <v-text-field v-model="form.totalMonths" label="Months" inputmode="numeric" :disabled="locked" :error-messages="store.fieldErrors.totalMonths" data-testid="plan-months" />
-          <CategorySelector v-model="form.linkedCategoryId" />
+          <CategorySelector v-model="form.linkedCategoryId" installment-only />
+          <div v-if="!categories.active.some((c) => c.isInstallment)" class="text-medium-emphasis text-caption" data-testid="plan-no-installment-category">
+            No installment categories yet. Flag one in <router-link to="/categories">Categories</router-link>.
+          </div>
           <div v-if="store.fieldErrors.linkedCategoryId" class="text-error text-caption" data-testid="plan-category-error">{{ store.fieldErrors.linkedCategoryId }}</div>
         </v-card-text>
         <v-card-actions>

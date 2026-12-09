@@ -1,17 +1,17 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue'
 import { useCategoriesStore } from '@/stores/categories'
-import { CATEGORY_COLORS, CATEGORY_ICONS, DEFAULT_COLOR, DEFAULT_ICON, colorName } from '@/domain/category'
+import { CATEGORY_COLORS, CATEGORY_ICONS, DEFAULT_COLOR, DEFAULT_ICON, colorName, isInstallmentCategory } from '@/domain/category'
 
 const store = useCategoriesStore()
 const dialog = ref(false)
 const editingId = ref<string | null>(null)
-const form = reactive({ name: '', icon: DEFAULT_ICON, color: DEFAULT_COLOR })
+const form = reactive({ name: '', icon: DEFAULT_ICON, color: DEFAULT_COLOR, isInstallment: false })
 const deletingId = ref<string | null>(null)
 
 function openCreate() {
   editingId.value = null
-  Object.assign(form, { name: '', icon: DEFAULT_ICON, color: DEFAULT_COLOR })
+  Object.assign(form, { name: '', icon: DEFAULT_ICON, color: DEFAULT_COLOR, isInstallment: false })
   store.error = null
   dialog.value = true
 }
@@ -19,7 +19,7 @@ function openCreate() {
 function openEdit(id: string) {
   const c = store.resolve(id)
   editingId.value = id
-  Object.assign(form, { name: c.name, icon: c.icon, color: c.color })
+  Object.assign(form, { name: c.name, icon: c.icon, color: c.color, isInstallment: isInstallmentCategory(c) })
   store.error = null
   dialog.value = true
 }
@@ -53,6 +53,7 @@ function confirmDelete() {
       <v-list-item v-for="c in store.active" :key="c.id" :title="c.name" :subtitle="colorName(c.color)" :data-testid="`category-${c.id}`">
         <template #prepend><v-icon :icon="c.icon" :color="c.color" /></template>
         <template #append>
+          <v-chip v-if="isInstallmentCategory(c)" size="small" class="mr-2" :data-testid="`installment-chip-${c.id}`">Installment</v-chip>
           <v-btn icon="mdi-pencil" variant="text" :aria-label="`Edit ${c.name}`" :data-testid="`edit-${c.id}`" @click="openEdit(c.id)" />
           <v-btn icon="mdi-delete" variant="text" :aria-label="`Delete ${c.name}`" :data-testid="`delete-${c.id}`" @click="deletingId = c.id" />
         </template>
@@ -68,6 +69,7 @@ function confirmDelete() {
         <v-card-text>
           <v-alert v-if="store.error" type="error" density="compact" class="mb-3" data-testid="form-error">{{ store.error }}</v-alert>
           <v-text-field v-model="form.name" label="Name" autofocus data-testid="category-name" @keyup.enter="save" />
+          <v-switch v-model="form.isInstallment" label="Installment category" color="primary" hide-details data-testid="category-installment" />
           <div class="text-caption mb-1">Icon</div>
           <div class="d-flex flex-wrap ga-1 mb-3" data-testid="icon-picker">
             <v-btn

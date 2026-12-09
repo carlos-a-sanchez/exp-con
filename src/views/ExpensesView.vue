@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useDisplay } from 'vuetify'
 import { useExpensesStore } from '@/stores/expenses'
@@ -10,11 +10,17 @@ import { formatCents } from '@/domain/money'
 import type { ExpenseListItem } from '@/services/expenseListService'
 import ConfirmDeleteDialog from '@/components/ConfirmDeleteDialog.vue'
 import ExpenseFilters from '@/components/ExpenseFilters.vue'
+import InstallmentPaymentDialog from '@/components/InstallmentPaymentDialog.vue'
+import { useInstallmentPaymentsStore } from '@/stores/installmentPayments'
 
 const store = useExpensesStore()
 const cards = useCreditCardsStore()
 const drafts = useDraftsStore()
+const payments = useInstallmentPaymentsStore()
+const payOpen = ref(false)
 const target = ref<ExpenseListItem | null>(null)
+onMounted(() => payments.start())
+onBeforeUnmount(() => payments.stop())
 const router = useRouter()
 const { mdAndUp } = useDisplay()
 
@@ -29,8 +35,9 @@ const headers = [
 
 const merchant = (e: ExpenseListItem) => e.merchant.trim() || '(No merchant)'
 const statusLabel = (e: ExpenseListItem) => (e.status === 'APPROVED' ? 'Approved' : 'Draft')
-const sourceLabel = (e: ExpenseListItem) => (e.source === 'AI' ? 'AI' : 'Manual')
+const sourceLabel = (e: ExpenseListItem) => ({ AI: 'AI', MANUAL: 'Manual', INSTALLMENT: 'Installment' })[e.source]
 const cardName = (e: ExpenseListItem) => (e.paymentMethod === 'CREDIT_CARD' && e.creditCardId ? cards.resolve(e.creditCardId).name : '')
+const onBack = () => (window.history.state?.back ? router.back() : router.push({ name: 'dashboard' }))
 const open = (e: ExpenseListItem) => router.push(e.status === 'DRAFT' ? `/drafts/${e.id}` : `/expenses/${e.id}`)
 const onDelete = async () => {
   const e = target.value
@@ -41,7 +48,13 @@ const onDelete = async () => {
 
 <template>
   <v-container>
-    <h1 class="text-h5 mb-4">Expenses</h1>
+    <div class="d-flex align-center mb-4">
+      <v-btn icon="mdi-arrow-left" variant="text" aria-label="Back" class="mr-1" data-testid="back" @click="onBack" />
+      <h1 class="text-h5">Expenses</h1>
+      <v-spacer />
+      <v-btn color="primary" prepend-icon="mdi-cash-fast" data-testid="pay-installment" @click="payOpen = true">Pay installment</v-btn>
+    </div>
+    <InstallmentPaymentDialog v-model="payOpen" />
     <v-alert v-if="drafts.deleteError" type="error" class="mb-4" data-testid="delete-error">{{ drafts.deleteError }}</v-alert>
     <v-alert v-if="store.error" type="error" class="mb-4" data-testid="expenses-error">{{ store.error }}</v-alert>
 

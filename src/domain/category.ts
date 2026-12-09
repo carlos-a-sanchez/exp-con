@@ -20,6 +20,8 @@ export const colorName = (value: string): string =>
 export const DEFAULT_ICON = CATEGORY_ICONS[CATEGORY_ICONS.length - 1]!
 export const DEFAULT_COLOR = CATEGORY_COLORS[5]!.value
 
+export const isInstallmentCategory = (c: Pick<Category, 'isInstallment'> | undefined): boolean => c?.isInstallment === true
+
 export const normalizeName = (name: string): string => name.trim()
 
 export function validateCategoryName(

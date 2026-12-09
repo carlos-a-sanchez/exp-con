@@ -174,7 +174,9 @@ export const useDraftsStore = defineStore('drafts', () => {
       approveError.value = e instanceof ApprovalError
         ? e.code === 'CATEGORY_MISSING' && e.categoryId
           ? `Category "${useCategoriesStore().resolve(e.categoryId).name}" has no budget for this month; add it to the budget first.`
-          : e.message
+          : e.code === 'INSTALLMENT_CATEGORY' && e.categoryId
+            ? `Category "${useCategoriesStore().resolve(e.categoryId).name}" only accepts installment payments; choose another category.`
+            : e.message
         : 'Could not approve the expense. Please try again.'
       return false
     } finally {

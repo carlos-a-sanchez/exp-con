@@ -1,7 +1,8 @@
 import { doc, runTransaction, serverTimestamp, type Firestore } from 'firebase/firestore'
-import type { Expense, MonthlyBudget, MonthlyBudgetCategory, MonthlyStatement } from '@shared/types'
+import type { Category, Expense, MonthlyBudget, MonthlyBudgetCategory, MonthlyStatement } from '@shared/types'
 import { userPath } from '@/services/paths'
 import { ApprovalError, computeApproval } from '@/domain/approval'
+import { isInstallmentCategory } from '@/domain/category'
 import type { ExpenseApprovalService } from '@/services/expenseApprovalService'
 
 export function createFirebaseExpenseApprovalService(db: Firestore): ExpenseApprovalService {
@@ -19,6 +20,7 @@ export function createFirebaseExpenseApprovalService(db: Firestore): ExpenseAppr
         const catIds = [...new Set(expense.items.map((i) => i.categoryId).filter((c): c is string => !!c))]
         const catRefs = catIds.map((id) => doc(db, userPath(uid, 'monthlyBudgets', expense.monthKey, 'categories', id)))
         const catSnaps = await Promise.all(catRefs.map((r) => tx.get(r)))
+        const defSnaps = await Promise.all(catIds.map((id) => tx.get(doc(db, userPath(uid, 'categories', id)))))
 
         let stmtRef = null
         let stmtSnap = null
@@ -36,6 +38,7 @@ export function createFirebaseExpenseApprovalService(db: Firestore): ExpenseAppr
           monthSnap.exists() ? (monthSnap.data() as MonthlyBudget) : null,
           rows,
           stmtSnap?.exists() ? (stmtSnap.data() as MonthlyStatement) : null,
+          Object.fromEntries(catIds.map((id, i) => [id, defSnaps[i].exists() && isInstallmentCategory(defSnaps[i].data() as Category)])),
         )
 
         tx.update(expenseRef, { status: 'APPROVED', approvedAt: serverTimestamp(), updatedAt: serverTimestamp() })

@@ -19,6 +19,8 @@ import { setExpenseApprovalService, setExpenseDraftService, useDraftsStore } fro
 import { createFirebaseExpenseApprovalService } from './services/firebaseExpenseApprovalService'
 import { createFirebaseExpenseDraftService } from './services/firebaseExpenseDraftService'
 import { setInstallmentPlanService, setInstallmentProcessingService } from './stores/installmentPlans'
+import { setInstallmentPaymentService } from './stores/installmentPayments'
+import { createFirebaseInstallmentPaymentService } from './services/firebaseInstallmentPaymentService'
 import { createFirebaseInstallmentPlanService } from './services/firebaseInstallmentPlanService'
 import { createFirebaseInstallmentProcessingService } from './services/firebaseInstallmentProcessingService'
 import { setCardStatementsService } from './stores/cardStatements'
@@ -62,6 +64,7 @@ setCardChargesService(createFirebaseCardChargesService(db))
 setCardStatementsService(createFirebaseCardStatementsService(db))
 
 setInstallmentPlanService(createFirebaseInstallmentPlanService(db))
+setInstallmentPaymentService(createFirebaseInstallmentPaymentService(db))
 setInstallmentProcessingService(createFirebaseInstallmentProcessingService(db))
 
 app.use(createAppRouter())
