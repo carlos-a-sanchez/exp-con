@@ -10,15 +10,24 @@ import { fakeReceiptExtractor } from './fakeReceiptExtractor'
 initializeApp()
 
 const project = process.env.GCLOUD_PROJECT ?? ''
-const bucketName = process.env.STORAGE_BUCKET || `${project}.appspot.com`
+const bucketName =
+  process.env.STORAGE_BUCKET ||
+  JSON.parse(process.env.FIREBASE_CONFIG || '{}').storageBucket ||
+  `${project}.appspot.com`
 
-const extractor = () =>
-  process.env.RECEIPT_EXTRACTOR === 'fake' && process.env.FUNCTIONS_EMULATOR === 'true'
-    ? fakeReceiptExtractor
-    : createGeminiExtractor(new GoogleGenAI({ vertexai: true, project, location: GEMINI_LOCATION }))
+const extractor = () => {
+  const local = process.env.FUNCTIONS_EMULATOR === 'true'
+  if (local && process.env.RECEIPT_EXTRACTOR !== 'gemini') return fakeReceiptExtractor
+  const apiKey = local ? process.env.GEMINI_API_KEY : undefined
+  return createGeminiExtractor(
+    new GoogleGenAI(apiKey ? { apiKey } : { vertexai: true, project, location: process.env.GEMINI_LOCATION || GEMINI_LOCATION }),
+    process.env.GEMINI_MODEL || undefined,
+  )
+}
 
 function buildDeps(): ExtractDeps {
-  const db = getFirestore()
+  const databaseId = process.env.FUNCTIONS_EMULATOR === 'true' ? undefined : process.env.FIRESTORE_DATABASE_ID
+  const db = databaseId ? getFirestore(databaseId) : getFirestore()
   return {
     now: () => FieldValue.serverTimestamp(),
     extractor: extractor(),

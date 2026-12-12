@@ -43,6 +43,8 @@ See `.env.example`. In dev, the app connects to the emulators unless `VITE_USE_E
 - Frontend: Vercel (`vercel.json` builds with `vite build`, serves `dist/`, SPA rewrite).
 - Backend: `firebase deploy --only firestore:rules,storage` (rules are owner-only under `users/{uid}`; APPROVED expenses cannot be updated or deleted, so deploy rules together with the approval feature).
 
+See [Vercel-Deployment.md](Vercel-Deployment.md) for the Vercel + Firebase deployment checklist.
+
 ## Receipt extraction
 Callable `extractReceipt({ receiptId, mimeType })` returns `{ expenseId, merchant, totalAmount }` and writes a DRAFT `users/{uid}/expenses/{receiptId}` (`source: "AI"`; additive item fields `quantity`, `unitAmount`; nullable `categoryId`). Errors: `unauthenticated`, `invalid-argument`, `not-found`, `failed-precondition` (`details.reason` `UNREADABLE` or `NOT_DRAFT`), `internal`. In the Functions emulator, `functions/.env.local` (`RECEIPT_EXTRACTOR=fake`) swaps Gemini for a fake extractor; a file whose content starts with `UNREADABLE` simulates a blurry receipt.
 

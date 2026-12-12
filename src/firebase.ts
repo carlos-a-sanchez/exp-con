@@ -3,13 +3,14 @@ import { connectAuthEmulator, getAuth } from 'firebase/auth'
 import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore'
 import { connectStorageEmulator, getStorage } from 'firebase/storage'
 import { connectFunctionsEmulator, getFunctions } from 'firebase/functions'
-import { connectEmulators, readFirebaseConfig } from '@/config/env'
+import { connectEmulators, readFirebaseConfig, readFirestoreDatabaseId } from '@/config/env'
 
 const env = import.meta.env
 const app = initializeApp(readFirebaseConfig(env))
 
 export const auth = getAuth(app)
-export const db = getFirestore(app)
+const databaseId = readFirestoreDatabaseId(env)
+export const db = databaseId ? getFirestore(app, databaseId) : getFirestore(app)
 export const storage = getStorage(app)
 export const functions = getFunctions(app)
 

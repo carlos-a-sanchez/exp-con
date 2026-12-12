@@ -7,6 +7,7 @@ export interface EnvFlags {
   VITE_FIREBASE_STORAGE_BUCKET?: string
   VITE_FIREBASE_MESSAGING_SENDER_ID?: string
   VITE_FIREBASE_APP_ID?: string
+  VITE_FIRESTORE_DATABASE_ID?: string
 }
 
 export interface EmulatorConnectors {
@@ -26,6 +27,9 @@ export function connectEmulators(env: EnvFlags, connectors: EmulatorConnectors):
   connectors.storage()
   connectors.functions()
 }
+
+export const readFirestoreDatabaseId = (env: EnvFlags): string | undefined =>
+  shouldUseEmulators(env) ? undefined : env.VITE_FIRESTORE_DATABASE_ID || undefined
 
 export function readFirebaseConfig(env: EnvFlags) {
   const demo = shouldUseEmulators(env)

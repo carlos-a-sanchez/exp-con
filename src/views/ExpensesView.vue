@@ -26,6 +26,7 @@ const { mdAndUp } = useDisplay()
 
 const headers = [
   { title: 'Merchant', key: 'merchant', sortable: false },
+  { title: 'Description', key: 'description', sortable: false },
   { title: 'Date', key: 'date', sortable: false },
   { title: 'Status', key: 'status', sortable: false },
   { title: 'Source', key: 'source', sortable: false },
@@ -34,6 +35,7 @@ const headers = [
 ]
 
 const merchant = (e: ExpenseListItem) => e.merchant.trim() || '(No merchant)'
+const description = (e: ExpenseListItem) => e.items.map((i) => i.description.trim()).filter(Boolean).join(', ')
 const statusLabel = (e: ExpenseListItem) => (e.status === 'APPROVED' ? 'Approved' : 'Draft')
 const sourceLabel = (e: ExpenseListItem) => ({ AI: 'AI', MANUAL: 'Manual', INSTALLMENT: 'Installment' })[e.source]
 const cardName = (e: ExpenseListItem) => (e.paymentMethod === 'CREDIT_CARD' && e.creditCardId ? cards.resolve(e.creditCardId).name : '')
@@ -73,6 +75,7 @@ const onDelete = async () => {
       <template #item.merchant="{ item }">
         {{ merchant(item) }}<span v-if="cardName(item)" class="text-medium-emphasis"> · {{ cardName(item) }}</span>
       </template>
+      <template #item.description="{ item }"><span class="text-medium-emphasis">{{ description(item) }}</span></template>
       <template #item.status="{ item }"><v-chip size="small" :color="item.status === 'APPROVED' ? 'success' : undefined">{{ statusLabel(item) }}</v-chip></template>
       <template #item.source="{ item }"><v-chip size="small">{{ sourceLabel(item) }}</v-chip></template>
       <template #item.totalAmount="{ item }">{{ formatCents(item.totalAmount) }}</template>
@@ -83,7 +86,7 @@ const onDelete = async () => {
     <v-list v-else lines="two" data-testid="expenses-list">
       <v-list-item
         v-for="e in store.filtered" :key="e.id" data-testid="expense-row" :title="merchant(e)"
-        :subtitle="cardName(e) ? `${e.date} · ${cardName(e)}` : e.date" @click="open(e)"
+        :subtitle="[e.date, cardName(e), description(e)].filter(Boolean).join(' · ')" @click="open(e)"
       >
         <template #append>
           <v-chip size="small" class="mr-1" :color="e.status === 'APPROVED' ? 'success' : undefined">{{ statusLabel(e) }}</v-chip>
